@@ -37,6 +37,7 @@ class BleepViewModel(app: Application) : AndroidViewModel(app) {
         .build()
     private val lrc = LrcLib(http)
     private val spotify = SpotifyApi(http, prefs)
+    private val deezer = Deezer(http)
 
     // ----- settings -----
     var clientId by mutableStateOf(prefs.clientId)
@@ -248,15 +249,98 @@ class BleepViewModel(app: Application) : AndroidViewModel(app) {
         scanning = false
     }
 
-    // ----- manual search -----
+    // ----- search tab: manual check + popular songs / as-you-type hints (Deezer) -----
+    val searchHint = "Wpisz wykonawcę, żeby zobaczyć jego najpopularniejsze piosenki, albo zacznij wpisywać tytuł."
+
     var manual by mutableStateOf<Report?>(null)
         private set
+    var sArtist by mutableStateOf("")
+        private set
+    var sTitle by mutableStateOf("")
+        private set
+    var sugLabel by mutableStateOf(searchHint)
+        private set
+    var sugReports by mutableStateOf<List<Report>>(emptyList())
+        private set
+    var sugSelected by mutableStateOf(-1)
+        private set
     private var manualJob: Job? = null
+    private var sugJob: Job? = null
 
-    fun manualSearch(artist: String, title: String) {
-        if (title.isBlank()) return
+    fun onArtistChange(v: String) { sArtist = v; scheduleSuggest() }
+    fun onTitleChange(v: String) { sTitle = v; scheduleSuggest() }
+
+    /** Debounce: every keystroke cancels the previous job, so a request starts only 450 ms after typing stops. */
+    private fun scheduleSuggest() {
+        sugJob?.cancel()
+        val artist = sArtist.trim()
+        val title = sTitle.trim()
+        sugSelected = -1
+        if (artist.length < 2 && title.length < 2) {
+            sugReports = emptyList()
+            sugLabel = searchHint
+            return
+        }
+        sugJob = viewModelScope.launch {
+            delay(450)
+            sugLabel = "Szukam..."
+            try {
+                val tracks: List<Track>
+                val head: String
+                if (title.isNotEmpty()) {
+                    tracks = deezer.suggest(artist, title)
+                    head = "Podpowiedzi (kliknij utwór, żeby zobaczyć szczegóły)"
+                } else {
+                    val (name, list) = deezer.top(artist)
+                    tracks = list
+                    head = "Najpopularniejsze utwory: $name"
+                }
+                if (tracks.isEmpty()) {
+                    sugReports = emptyList()
+                    sugLabel = "Brak wyników."
+                    return@launch
+                }
+                sugReports = tracks.map { Report(it) }
+                sugLabel = head
+                // Count profanity per hint: 4 lyrics lookups at once, rows fill in one by one.
+                val gate = Semaphore(4)
+                coroutineScope {
+                    tracks.forEachIndexed { i, t ->
+                        launch {
+                            gate.withPermit {
+                                val r = analyze(t)
+                                val copy = sugReports.toMutableList()
+                                if (i < copy.size && copy[i].track.id == t.id) {
+                                    copy[i] = r
+                                    sugReports = copy
+                                    if (sugSelected == i) manual = r
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                sugReports = emptyList()
+                sugLabel = "Nie udało się pobrać podpowiedzi - sprawdź połączenie."
+            }
+        }
+    }
+
+    fun pickSuggestion(i: Int) {
+        val r = sugReports.getOrNull(i) ?: return
+        sugSelected = i
+        sArtist = r.track.artist   // set directly: must NOT trigger a new suggestion search
+        sTitle = r.track.title
+        manual = r
+    }
+
+    fun manualSearch() {
+        if (sTitle.isBlank()) return
         manualJob?.cancel()
-        val t = Track("manual", title.trim(), artist.trim(), "", 0, false, null)
+        sugSelected = -1
+        val t = Track("manual", sTitle.trim(), sArtist.trim(), "", 0, false, null)
         manual = Report(t)
         manualJob = viewModelScope.launch { manual = analyze(t) }
     }

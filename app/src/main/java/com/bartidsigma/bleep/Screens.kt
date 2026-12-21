@@ -494,26 +494,55 @@ fun ScanView(vm: BleepViewModel) {
 
 @Composable
 fun SearchScreen(vm: BleepViewModel) {
-    var artist by rememberSaveable { mutableStateOf("") }
-    var title by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header("Sprawdź dowolną piosenkę (bez logowania)")
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
-                value = artist, onValueChange = { artist = it },
+                value = vm.sArtist, onValueChange = { vm.onArtistChange(it) },
                 label = { Text("Wykonawca") }, singleLine = true,
                 colors = fieldColors(), modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
-                value = title, onValueChange = { title = it },
+                value = vm.sTitle, onValueChange = { vm.onTitleChange(it) },
                 label = { Text("Tytuł") }, singleLine = true,
                 colors = fieldColors(), modifier = Modifier.fillMaxWidth()
             )
-            Button(onClick = { vm.manualSearch(artist, title) }, colors = limeButtonColors(), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { vm.manualSearch() }, colors = limeButtonColors(), modifier = Modifier.fillMaxWidth()) {
                 Text("Sprawdź", fontWeight = FontWeight.Bold)
             }
             val r = vm.manual
             if (r != null) ReportCard(r, vm.censor, expanded = true)
+            Text(vm.sugLabel, color = CMuted, fontSize = 13.sp)
+            vm.sugReports.forEachIndexed { i, rep ->
+                SuggestionRow(rep, selected = vm.sugSelected == i) { vm.pickSuggestion(i) }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/** One hint: cover, title, artist and the live profanity badge. */
+@Composable
+fun SuggestionRow(r: Report, selected: Boolean, onClick: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = if (selected) CCard2 else CCard, contentColor = CText),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }
+    ) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val cover = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp))
+            if (r.track.imageUrl != null) {
+                AsyncImage(model = r.track.imageUrl, contentDescription = null, modifier = cover)
+            } else {
+                Box(cover.background(CCard2))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(r.track.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(r.track.artist, color = CMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            VerdictBadge(r)
         }
     }
 }

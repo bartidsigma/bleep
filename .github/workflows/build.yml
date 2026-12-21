@@ -26,16 +26,26 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
+      - name: Restore signing key
         shell: bash
         run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/bleep-release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/bleep-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        shell: bash
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
           set -o pipefail
-          gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee build.log
+          gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee build.log
 
       - name: Package APK and source zip
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Bleep.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Bleep.apk
           git archive --format=zip --prefix=bleep/ -o dist/Bleep-source.zip HEAD
 
       - uses: actions/upload-artifact@v4
