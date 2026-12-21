@@ -1,0 +1,16 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- sound wave -->
+    <path android:pathData="M30,46 V62" android:strokeColor="#C6FF3D" android:strokeWidth="6" android:strokeLineCap="round" />
+    <path android:pathData="M42,38 V70" android:strokeColor="#C6FF3D" android:strokeWidth="6" android:strokeLineCap="round" />
+    <path android:pathData="M54,30 V78" android:strokeColor="#C6FF3D" android:strokeWidth="6" android:strokeLineCap="round" />
+    <path android:pathData="M66,38 V70" android:strokeColor="#C6FF3D" android:strokeWidth="6" android:strokeLineCap="round" />
+    <path android:pathData="M78,46 V62" android:strokeColor="#C6FF3D" android:strokeWidth="6" android:strokeLineCap="round" />
+    <!-- censor bar -->
+    <group android:pivotX="54" android:pivotY="54" android:rotation="-14">
+        <path android:pathData="M20,49 H88 V59 H20 Z" android:fillColor="#FF3B4A" />
+    </group>
+</vector>

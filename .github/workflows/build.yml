@@ -1,0 +1,60 @@
+name: Build Bleep
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace assembleDebug 2>&1 | tee build.log
+
+      - name: Package APK and source zip
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Bleep.apk
+          git archive --format=zip --prefix=bleep/ -o dist/Bleep-source.zip HEAD
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bleep
+          path: dist/*
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Bleep build ${{ github.run_number }}
+          files: dist/*
+
+      - name: Publish build log on failure
+        if: failure()
+        run: |
+          tail -n 250 build.log > last.txt || echo "no build.log" > last.txt
+          git config user.name ci
+          git config user.email ci@example.com
+          git checkout --orphan ci-log
+          git rm -rf . > /dev/null 2>&1 || true
+          git add last.txt
+          git commit -m "build log" > /dev/null
+          git push -f origin ci-log

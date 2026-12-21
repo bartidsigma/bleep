@@ -1,0 +1,22 @@
+# Bleep
+
+Android app that finds profanity in songs.
+
+- **Spotify Web API** (login with PKCE): what is playing now, your playlists, liked songs, the `explicit` flag.
+- **LRCLIB** (lrclib.net, free, no key): the lyrics. Spotify's API does not expose lyrics.
+- Profanity list (Polish + English) with prefix matching, editable in Settings.
+
+## Setup
+
+1. https://developer.spotify.com/dashboard -> Create app, enable **Web API**.
+2. Add Redirect URI: `bleep://callback`
+3. Copy the **Client ID**, paste it in the app: *Ustawienia -> Client ID*, then *Zaloguj ze Spotify*.
+
+Spotify requires the app owner to have Premium, and other accounts must be added under *User Management*.
+
+The *Szukaj* tab works without any login.
+
+## Build
+
+GitHub Actions builds `Bleep.apk` and `Bleep-source.zip` on every push to `main` and attaches them to a Release.
+Locally: open in Android Studio, or `gradle assembleDebug`.
