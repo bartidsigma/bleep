@@ -1,0 +1,58 @@
+name: Build Bleep (Windows)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install build tools
+        shell: bash
+        run: pip install pyinstaller pillow
+
+      - name: Build Bleep.exe
+        shell: bash
+        run: |
+          set -o pipefail
+          cd desktop
+          pyinstaller --onefile --noconsole --name Bleep --icon bleep.ico bleep.py 2>&1 | tee ../build.log
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bleep-windows
+          path: desktop/dist/Bleep.exe
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-${{ github.run_number }}
+          name: Bleep for Windows ${{ github.run_number }}
+          files: desktop/dist/Bleep.exe
+
+      - name: Publish build log on failure
+        if: failure()
+        shell: bash
+        run: |
+          tail -n 250 build.log > last.txt || echo "no build.log" > last.txt
+          git config user.name ci
+          git config user.email ci@example.com
+          git checkout --orphan ci-log-win
+          git rm -rf . > /dev/null 2>&1 || true
+          git add last.txt
+          git commit -m "build log" > /dev/null
+          git push -f origin ci-log-win

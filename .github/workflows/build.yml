@@ -3,6 +3,9 @@ name: Build Bleep
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'desktop/**'
+      - '.github/workflows/build-windows.yml'
   workflow_dispatch:
 
 permissions:

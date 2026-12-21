@@ -20,3 +20,9 @@ The *Szukaj* tab works without any login.
 
 GitHub Actions builds `Bleep.apk` and `Bleep-source.zip` on every push to `main` and attaches them to a Release.
 Locally: open in Android Studio, or `gradle assembleDebug`.
+
+## Windows (.exe)
+
+`desktop/` holds the PC version (Python + tkinter, packed with PyInstaller). Download `Bleep.exe` from the latest
+`win-*` Release. Spotify Redirect URI for it: `http://127.0.0.1:8888/callback` (add it next to the Android one).
+The Szukaj tab uses Deezer's public API for popular songs, as-you-type hints and covers (no login needed).
