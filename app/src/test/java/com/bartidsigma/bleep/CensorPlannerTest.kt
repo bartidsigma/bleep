@@ -18,6 +18,14 @@ class CensorPlannerTest {
 
     @Test fun cleanLyricsGiveNothing() = assertTrue(CensorPlanner.plan("[00:01.00] la la", m, 250, false).isEmpty())
 
+    @Test fun prefixedFormsAreCaughtCleanWordsAreNot() {
+        val all = Profanity.Matcher(Profanity.strong)
+        for (w in "wkurwiony podkurwiony powkurwiali niewyjebany zajebiscie odpierdol nachujal obsrany".split(" "))
+            assertTrue(w, all.matches(w))
+        for (w in "kurtka podjazd niebo posrebrzany pizza class hello gown".split(" "))
+            assertTrue(w, !all.matches(w))
+    }
+
     @Test fun clockRunsPausesAndSeeks() {
         var t = 1000L
         val c = PlaybackClock { t }

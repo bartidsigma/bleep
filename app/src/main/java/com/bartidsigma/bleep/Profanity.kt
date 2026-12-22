@@ -12,13 +12,28 @@ import java.text.Normalizer
  */
 object Profanity {
 
-    // Polish verbs take lots of prefixes: jebać -> zajebać, wyjebać, pojebać ... pierdolić -> spierdolić ...
-    private val plPrefixes = listOf("", "za", "wy", "po", "na", "od", "do", "roz", "u", "prze", "przy", "ob", "w", "s", "z", "pod", "o")
+    // A swear root can take prefixes: wkurwiony, zajebisty, niewyjebany, powkurwiali. Listing every form is
+    // hopeless, so we generate "[nie|naj|po] + prefix + root*" instead.
+    private val plPrefixes = listOf(
+        "", "za", "wy", "po", "na", "od", "ode", "do", "roz", "roze", "u", "prze", "przy", "przed", "nad",
+        "ob", "o", "w", "we", "s", "z", "pod", "pode"
+    )
+    private val plRoots = listOf("kurw", "jeb", "pierd", "chuj", "huj", "pizd")
+
+    private val inflected: List<String> = buildList {
+        for (outer in listOf("", "nie", "naj", "po")) for (p in plPrefixes) {
+            for (root in plRoots) add("$outer$p$root*")
+            if (p.isNotEmpty()) add("$outer${p}sra*")   // "sra" alone only with a prefix
+        }
+    }
 
     val strong: List<String> = buildList {
-        for (root in listOf("jeb", "pierd")) for (p in plPrefixes) add("$p$root*")
+        addAll(inflected)
         addAll(
             listOf(
+                "japierd*", "kurv*", "qrw*", "suke", "sukami", "sukom", "ciota", "cioto", "cioty", "gownian*",
+                "gowni*", "gowienk*", "clusterfuck*", "mindfuck*", "dumbfuck*", "unfuck*", "fuk", "fukin",
+                "dumbass*", "jackass*", "smartass*",
                 // Polish
                 "kurw*", "skurw*", "kurewsk*", "skurwysyn*", "chuj*", "huj*", "pizd*", "cwel*", "dziwk*",
                 "kutas*", "fiut*", "gowno*", "gowniar*", "ciul*", "sukinsyn*", "suka", "suki",
@@ -35,7 +50,7 @@ object Profanity {
     val mild: List<String> = listOf(
         // Polish
         "dupa", "dupe", "dupy", "dupie", "dupek", "dupki", "kurde", "kurna", "kurcze", "psiakrew",
-        "cholera", "cholern*", "szlag*", "szmat*",
+        "cholera", "cholern*", "szlag*", "szmat*", "wkurz*", "zadupi*", "dupsk*",
         // English
         "damn*", "dammit", "goddamn*", "hell", "crap*", "ass", "asses", "piss*", "douche*", "bloody"
     )

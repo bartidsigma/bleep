@@ -14,7 +14,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 try:  # written by the CI workflow just before packaging
     from _build import BUILD
 except ImportError:
@@ -110,12 +110,19 @@ class Report:
 
 # ------------------------------------------------------------------ profanity
 
-# Polish verbs take many prefixes (jebac -> zajebac, wyjebac ...), so we generate them.
-PL_PREFIXES = ["", "za", "wy", "po", "na", "od", "do", "roz", "u", "prze", "przy", "ob", "w", "s", "z", "pod", "o"]
+# A swear root can take prefixes (wkurwiony, niewyjebany, powkurwiali), so the forms are generated.
+PL_PREFIXES = ["", "za", "wy", "po", "na", "od", "ode", "do", "roz", "roze", "u", "prze", "przy", "przed", "nad",
+               "ob", "o", "w", "we", "s", "z", "pod", "pode"]
+PL_ROOTS = ["kurw", "jeb", "pierd", "chuj", "huj", "pizd"]
+OUTER = ["", "nie", "naj", "po"]
 
 # Entries ending in "*" match any word STARTING with them; the rest must match the whole word.
-# That avoids false hits such as "ass" inside "class".
-STRONG = [f"{p}{r}*" for r in ("jeb", "pierd") for p in PL_PREFIXES] + [
+STRONG = [f"{o}{p}{r}*" for o in OUTER for p in PL_PREFIXES for r in PL_ROOTS]
+STRONG += [f"{o}{p}sra*" for o in OUTER for p in PL_PREFIXES if p]
+STRONG += [
+    "japierd*", "kurv*", "qrw*", "suke", "sukami", "sukom", "ciota", "cioto", "cioty", "gownian*", "gowni*",
+    "gowienk*", "clusterfuck*", "mindfuck*", "dumbfuck*", "unfuck*", "fuk", "fukin", "dumbass*", "jackass*",
+    "smartass*",
     "kurw*", "skurw*", "kurewsk*", "skurwysyn*", "chuj*", "huj*", "pizd*", "cwel*", "dziwk*",
     "kutas*", "fiut*", "gowno*", "gowniar*", "ciul*", "sukinsyn*", "suka", "suki",
     "cipa", "cipe", "cipy", "cipka", "cipki", "zasran*", "wysran*", "srac", "sral", "sraj", "sranie",
@@ -126,7 +133,7 @@ STRONG = [f"{p}{r}*" for r in ("jeb", "pierd") for p in PL_PREFIXES] + [
 ]
 MILD = [
     "dupa", "dupe", "dupy", "dupie", "dupek", "dupki", "kurde", "kurna", "kurcze", "psiakrew",
-    "cholera", "cholern*", "szlag*", "szmat*",
+    "cholera", "cholern*", "szlag*", "szmat*", "wkurz*", "zadupi*", "dupsk*",
     "damn*", "dammit", "goddamn*", "hell", "crap*", "ass", "asses", "piss*", "douche*", "bloody",
 ]
 

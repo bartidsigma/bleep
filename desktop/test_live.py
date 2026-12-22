@@ -12,6 +12,13 @@ class TimingTest(unittest.TestCase):
     def test_long_break_not_censored(self):
         self.assertEqual(live.plan("[00:10.00]kurwa\n[01:00.00]x", M, 0, True), [(10000, 10950)])
 
+    def test_prefixed_forms(self):
+        m = core.Matcher(core.STRONG)
+        for w in "wkurwiony podkurwiony powkurwiali niewyjebany zajebiscie odpierdol nachujal obsrany".split():
+            self.assertTrue(m.matches(w), w)
+        for w in "kurtka podjazd niebo posrebrzany pizza class hello gown".split():
+            self.assertFalse(m.matches(w), w)
+
     def test_clock(self):
         t = [1000]
         c = live.Clock(lambda: t[0])
