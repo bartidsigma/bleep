@@ -95,9 +95,12 @@ def demo_data():
 
 def screenshot(window, path):
     from PIL import ImageGrab
-    time.sleep(5)
-    window.evaluate_js("demo()")
-    time.sleep(6)
+    for _ in range(60):  # WebView2's first start can be slow: wait until the page has really loaded
+        time.sleep(0.5)
+        if window.evaluate_js("!!(typeof S!=='undefined' && S && document.getElementById('qa'))"):
+            break
+    window.evaluate_js("demo(); 1")
+    time.sleep(7)
     window.on_top = True
     time.sleep(1)
     ImageGrab.grab().save(path)
