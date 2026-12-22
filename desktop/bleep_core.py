@@ -14,7 +14,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 try:  # written by the CI workflow just before packaging
     from _build import BUILD
 except ImportError:
@@ -42,7 +42,8 @@ UA = "Bleep/1.0 (https://github.com/bartidsigma/bleep)"
 
 CFG_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Bleep")
 CFG_FILE = os.path.join(CFG_DIR, "settings.json")
-DEFAULTS = {"client_id": DEFAULT_CLIENT_ID, "palette": 0, "mild": True, "censor": True, "custom_words": "",
+DEFAULTS = {"effect": "beep", "offset": 0, "margin": 250, "whole": False, "saved_volume": -1,
+            "client_id": DEFAULT_CLIENT_ID, "palette": 0, "mild": True, "censor": True, "custom_words": "",
             "access": "", "refresh": "", "expires": 0}
 
 

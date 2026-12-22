@@ -23,7 +23,11 @@ jobs:
 
       - name: Install build tools
         shell: bash
-        run: pip install pyinstaller pillow pywebview
+        run: pip install pyinstaller pillow pywebview pycaw winrt-runtime winrt-Windows.Media.Control winrt-Windows.Media winrt-Windows.Foundation winrt-Windows.Foundation.Collections
+
+      - name: Timing tests
+        shell: bash
+        run: cd desktop && python -m unittest -v test_live
 
       - name: Build Bleep.exe
         shell: bash
@@ -31,7 +35,11 @@ jobs:
           set -o pipefail
           cd desktop
           echo "BUILD = ${{ github.run_number }}" > _build.py
-          pyinstaller --onefile --noconsole --name Bleep --icon bleep.ico --add-data "ui.html;." bleep.py 2>&1 | tee ../build.log
+          pyinstaller --onefile --noconsole --name Bleep --icon bleep.ico --add-data "ui.html;." --collect-all winrt --collect-submodules pycaw bleep.py 2>&1 | tee ../build.log
+
+      - name: Check the packed modules
+        shell: bash
+        run: timeout 60 desktop/dist/Bleep.exe --check
 
       - name: Screenshot of the real app (demo data)
         shell: bash

@@ -5,6 +5,7 @@ from dataclasses import asdict
 import webview
 
 import bleep_core as core
+import live
 
 HERE = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))  # PyInstaller unpacks here
 TITLE = f"Bleep {core.VERSION}"
@@ -28,6 +29,17 @@ class Api:
     def __init__(self):
         self._cfg = core.Settings()
         self._sp = core.Spotify(self._cfg)
+        self._live = live.Live(self._cfg, self._sp)
+
+    def _do_live(self, action=None):
+        if action == "start":
+            self._live.start()
+        elif action == "stop":
+            self._live.stop()
+        elif action == "test":
+            self._live.test()
+        return {"running": self._live.running, "status": self._live.status,
+                **{k: self._cfg[k] for k in ("effect", "offset", "margin", "whole")}}
 
     def call(self, name, *args):
         try:
@@ -44,7 +56,8 @@ class Api:
                 "palettes": core.PALETTES, "redirect": core.REDIRECT}
 
     def _do_save(self, key, value):
-        if key in ("client_id", "mild", "censor", "custom_words", "palette"):
+        if key in ("client_id", "mild", "censor", "custom_words", "palette",
+                   "effect", "offset", "margin", "whole"):
             self._cfg[key] = value
         if key == "palette":
             dark_title_bar(value)
@@ -108,6 +121,9 @@ def screenshot(window, path):
 
 
 def main():
+    if "--check" in sys.argv:  # CI: prove the packed exe really contains the Windows audio/media modules
+        import comtypes, pycaw.pycaw, winrt.windows.media.control  # noqa: F401
+        return
     shot = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "--shot" else None
     if shot:
         demo_data()
@@ -122,6 +138,7 @@ def main():
         webview.start(screenshot, (window, shot), gui="edgechromium")
     else:
         webview.start(gui="edgechromium")
+        api._live.stop()  # never leave Spotify muted
 
 
 if __name__ == "__main__":

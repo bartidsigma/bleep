@@ -35,7 +35,7 @@ label{display:block;margin:6px 0}.sw{width:46px;height:46px;border-radius:50%;pa
 <main id="main"></main><aside id="side"></aside>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const NAMES={now:'Teraz gra',lists:'Playlisty',search:'Szukaj',set:'Ustawienia'};
+const NAMES={live:'Na żywo',now:'Teraz gra',lists:'Playlisty',search:'Szukaj',set:'Ustawienia'};
 let S,tab='search',list=[],sel=null,full=false,gen=0,timer,filter=0,pls=null,q={a:'',t:''},head='';
 async function api(n,...a){const r=await pywebview.api.call(n,...a);if(r.error)throw r.error;return r.ok}
 function theme(){const p=S.palettes[S.palette],r=document.documentElement.style;r.setProperty('--bg',p.bg);r.setProperty('--card',p.card);r.setProperty('--card2',p.card2);r.setProperty('--a',p.primary)}
@@ -74,12 +74,21 @@ function show(n,open){if(n!=tab){gen++;list=[];sel=null;head='';filter=0}tab=n;
  else if(n=='now')h+=`<small id="head">Łączę ze Spotify...</small><br><br><div id="rows"></div>`;
  else if(n=='lists'&&open)h+=`<div class="chips"><button onclick="show('lists')">‹ Wróć</button>${['Wszystkie','Z przekleństwami','Czyste'].map((x,i)=>`<button onclick="filter=${i};rows()">${x}</button>`).join('')}</div><small id="head"></small><br><br><div id="rows"></div>`;
  else if(n=='lists'){gen++;list=[];h+=`<div id="pl"><small>Pobieram...</small></div>`;api('playlists').then(x=>{pls=x;if(tab=='lists'&&$('#pl'))$('#pl').innerHTML=x.map((p,i)=>`<div class="row" onclick="openList(${i})"><div class="cv"></div><div><b>${esc(p.name)}</b><small>${p.total||''}</small></div><span class="pill">SKANUJ</span></div>`).join('')}).catch(e=>$('#pl')&&($('#pl').textContent=e))}
+ else if(n=='live')h+=`<div id="live"><small>...</small></div>`;
  else h+=`<small>Redirect URI (dodaj w Spotify Dashboard)</small><input readonly value="${esc(S.redirect)}" style="user-select:text"><small>Client ID</small><input value="${esc(S.client_id)}" onchange="save('client_id',this.value.trim())">
  <button class="p" onclick="${S.logged?"api('logout').then(()=>{S.logged=false;show('set')})":'login()'}">${S.logged?'Wyloguj':'Zaloguj ze Spotify'}</button> <small id="msg"></small>
  <br><br><h2>Kolory</h2><div class="chips">${S.palettes.map((p,i)=>`<button class="sw ${i==S.palette?'on':''}" title="${p.name}" style="background:${p.primary}" onclick="save('palette',${i});theme();show('set')"></button>`).join('')}</div>
  ${[['mild','Licz łagodne słowa'],['censor','Cenzuruj (k****)']].map(([k,v])=>`<label><input type="checkbox" ${S[k]?'checked':''} onchange="save('${k}',this.checked)"> ${v}</label>`).join('')}
  <textarea rows="3" placeholder="Własne słowa, jedno w linii (kurw* = dowolna końcówka)" onchange="save('custom_words',this.value)">${esc(S.custom_words)}</textarea>`;
- $('#main').innerHTML=h;if(n=='search'){$('#qa').value=q.a;$('#qt').value=q.t;if(q.a||q.t)typed()}detail();if(n=='now')now()}
+ $('#main').innerHTML=h;if(n=='search'){$('#qa').value=q.a;$('#qt').value=q.t;if(q.a||q.t)typed()}detail();if(n=='now')now();if(n=='live')drawLive()}
+async function drawLive(){const x=await api('live');if(tab!='live')return;
+ const sl=(k,name,min,max)=>`<label>${name}: <b id="v${k}">${x[k]}</b> ms<input type="range" min="${min}" max="${max}" step="50" value="${x[k]}" style="width:100%;accent-color:var(--a)" oninput="$('#v${k}').textContent=this.value;save('${k}',+this.value)"></label>`;
+ $('#live').innerHTML=`<button class="${x.running?'':'p'}" onclick="api('live','${x.running?'stop':'start'}').then(drawLive)">${x.running?'Wyłącz cenzurę':'Włącz cenzurę'}</button><p id="ls" style="margin:12px 0;color:var(--a)">${esc(x.status)}</p>
+ <div class="chips">${[['beep','Beep'],['silence','Cisza'],['duck','Przycisz'],['noise','Szum']].map(([k,v])=>`<button class="${x.effect==k?'on':''}" onclick="save('effect','${k}').then(drawLive)">${v}</button>`).join('')}</div>
+ ${sl('offset','Opóźnienie (w prawo = później)',-1500,1500)}${sl('margin','Margines',0,1000)}
+ <label><input type="checkbox" ${x.whole?'checked':''} onchange="save('whole',this.checked)"> Wycisz całą linię (pewniejsze)</label><br>
+ <button onclick="api('live','test')">Test dźwięku (włącz muzykę)</button>`}
+setInterval(async()=>{if(tab=='live'&&$('#ls'))$('#ls').textContent=(await api('live')).status},1000);
 async function demo(){$('#qa').value='Przykładowy';typed();await new Promise(r=>setTimeout(r,2500));pick(1)}
 addEventListener('pywebviewready',async()=>{S=await api('state');theme();$('#ver').textContent=`v${S.version} (build ${S.build})`;show('search');setInterval(now,7000)});
 </script></body></html>
