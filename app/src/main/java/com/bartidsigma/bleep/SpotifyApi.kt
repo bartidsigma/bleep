@@ -8,6 +8,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -30,7 +32,7 @@ class SpotifyApi(private val http: OkHttpClient, private val prefs: Prefs) {
     companion object {
         const val REDIRECT = "bleep://callback"
         const val SCOPES = "user-read-currently-playing user-read-playback-state " +
-            "playlist-read-private playlist-read-collaborative user-library-read"
+            "playlist-read-private playlist-read-collaborative user-library-read user-modify-playback-state"
         private const val TOKEN_URL = "https://accounts.spotify.com/api/token"
         private const val API = "https://api.spotify.com/v1"
         private const val CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
@@ -213,6 +215,30 @@ class SpotifyApi(private val http: OkHttpClient, private val prefs: Prefs) {
             explicit = item.optBoolean("explicit", false),
             imageUrl = imageUrl(album?.optJSONArray("images"))
         )
+    }
+
+    /** Starts the song on this phone's Spotify. False if Spotify refuses or the song isn't found. */
+    suspend fun play(track: Track): Boolean {
+        var id = track.id.takeIf { it.length == 22 && it.all(Char::isLetterOrDigit) }
+        if (id == null) { // a Deezer search result: find the same song on Spotify
+            val (code, body) = get("$API/search?type=track&limit=1&q=" + Uri.encode("${track.title} ${track.artist}"))
+            if (code != 200) return false
+            id = JSONObject(body).optJSONObject("tracks")?.optJSONArray("items")?.optJSONObject(0)?.str("id") ?: return false
+        }
+        val (code, body) = get("$API/me/player/devices")
+        if (code != 200) return false
+        val devices = JSONObject(body).optJSONArray("devices") ?: return false
+        val phones = (0 until devices.length()).mapNotNull { devices.optJSONObject(it) }.filter { it.str("type") == "Smartphone" }
+        val device = (phones.firstOrNull { it.optBoolean("is_active") } ?: phones.firstOrNull())?.str("id") ?: return false
+        val token = ensureToken() ?: return false
+        val json = JSONObject().put("uris", JSONArray().put("spotify:track:$id")).toString()
+        return withContext(Dispatchers.IO) {
+            val request = Request.Builder().url("$API/me/player/play?device_id=$device")
+                .header("Authorization", "Bearer $token")
+                .put(json.toRequestBody("application/json".toMediaType()))
+                .build()
+            http.newCall(request).execute().use { it.isSuccessful }
+        }
     }
 
     suspend fun currentlyPlaying(): Track? {

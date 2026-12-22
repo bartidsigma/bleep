@@ -251,8 +251,8 @@ fun ReportCard(r: Report, censor: Boolean, expanded: Boolean, onClick: (() -> Un
             if (expanded) {
                 Spacer(Modifier.height(12.dp))
                 val context = LocalContext.current
-                Button(onClick = { playInSpotify(context, r.track) }, colors = limeButtonColors()) {
-                    Text("▶  Odtwórz w Spotify", fontWeight = FontWeight.Bold)
+                Button(onClick = { playSong(context, r.track) }, colors = limeButtonColors()) {
+                    Text("▶  Odtwórz", fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(10.dp))
                 when (r.verdict) {
@@ -437,6 +437,7 @@ fun PlaylistList(vm: BleepViewModel, onSettings: () -> Unit) {
 
 @Composable
 fun ScanView(vm: BleepViewModel) {
+    val context = LocalContext.current
     var filter by rememberSaveable { mutableIntStateOf(0) }
     val reports = vm.scanReports
     val profane = reports.count { it.verdict == Verdict.PROFANE }
@@ -512,7 +513,10 @@ fun ScanView(vm: BleepViewModel) {
                 ReportCard(
                     iv.value, vm.censor,
                     expanded = expanded == iv.index,
-                    onClick = { expanded = if (expanded == iv.index) -1 else iv.index }
+                    onClick = {
+                        if (expanded != iv.index) playSong(context, iv.value.track)
+                        expanded = if (expanded == iv.index) -1 else iv.index
+                    }
                 )
             }
         }
@@ -523,6 +527,7 @@ fun ScanView(vm: BleepViewModel) {
 
 @Composable
 fun SearchScreen(vm: BleepViewModel) {
+    val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header("Sprawdź dowolną piosenkę (bez logowania)")
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -543,7 +548,10 @@ fun SearchScreen(vm: BleepViewModel) {
             if (r != null) ReportCard(r, vm.censor, expanded = true)
             Text(vm.sugLabel, color = CMuted, fontSize = 13.sp)
             vm.sugReports.forEachIndexed { i, rep ->
-                SuggestionRow(rep, selected = vm.sugSelected == i) { vm.pickSuggestion(i) }
+                SuggestionRow(rep, selected = vm.sugSelected == i) {
+                    vm.pickSuggestion(i)
+                    playSong(context, rep.track)
+                }
             }
             Spacer(Modifier.height(12.dp))
         }
