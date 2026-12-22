@@ -14,7 +14,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-VERSION = "1.4.3"
+VERSION = "1.4.4"
 try:  # written by the CI workflow just before packaging
     from _build import BUILD
 except ImportError:
@@ -35,7 +35,7 @@ REDIRECT_PORT = 8888
 # Spotify allows plain http only for loopback addresses (127.0.0.1), which is exactly what a desktop app needs.
 REDIRECT = f"http://127.0.0.1:{REDIRECT_PORT}/callback"
 SCOPES = ("user-read-currently-playing user-read-playback-state "
-          "playlist-read-private playlist-read-collaborative user-library-read")
+          "playlist-read-private playlist-read-collaborative user-library-read user-modify-playback-state")
 UA = "Bleep/1.0 (https://github.com/bartidsigma/bleep)"
 
 # ------------------------------------------------------------------ settings
@@ -472,6 +472,27 @@ class Spotify:
         return Track(tid, name, artists, (item.get("album") or {}).get("name") or "",
                      int(item.get("duration_ms") or 0) // 1000, bool(item.get("explicit")),
                      imgs[min(1, len(imgs) - 1)].get("url", "") if imgs else "")
+
+    def play(self, track):
+        """Start a song through the Web API (needs Premium, a login made with 1.4.4+ and Spotify open).
+        Returns True if Spotify accepted it."""
+        tid = track.id if len(track.id) == 22 and track.id.isalnum() else None
+        if not tid:  # a Deezer result: find the same song on Spotify first
+            code, body = self._get(f"{self.API}/search?type=track&limit=1&q=" +
+                                   urllib.parse.quote(f"{track.title} {track.artist}"))
+            items = json.loads(body).get("tracks", {}).get("items", []) if code == 200 else []
+            if not items:
+                return False
+            tid = items[0]["id"]
+        req = urllib.request.Request(f"{self.API}/me/player/play", method="PUT",
+                                     data=json.dumps({"uris": [f"spotify:track:{tid}"]}).encode(),
+                                     headers={"Authorization": f"Bearer {self.token()}",
+                                              "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=10):
+                return True
+        except urllib.error.HTTPError:
+            return False
 
     def current(self):
         code, body = self._get(f"{self.API}/me/player/currently-playing?additional_types=track")

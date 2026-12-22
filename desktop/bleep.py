@@ -31,6 +31,20 @@ class Api:
         self._sp = core.Spotify(self._cfg)
         self._live = live.Live(self._cfg, self._sp)
 
+    def _do_open(self, track):
+        t = core.Track(**track)
+        try:
+            if self._cfg.logged_in and self._sp.play(t):
+                return "Gra w Spotify."
+        except (core.SpotifyError, OSError):
+            pass
+        # Fallback without the API: let Windows open the song (or a search for it) in the Spotify app.
+        if len(t.id) == 22 and t.id.isalnum():
+            os.startfile(f"spotify:track:{t.id}")
+        else:
+            os.startfile("spotify:search:" + urllib.parse.quote(f"{t.title} {t.artist}"))
+        return "Otworzyłem w Spotify - kliknij tam play. Żeby grało od razu, zaloguj się ponownie w Ustawieniach."
+
     def _do_play(self):
         live.play_pause()
 

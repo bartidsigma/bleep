@@ -48,11 +48,12 @@ function rows(){const shown=list.map((r,i)=>[r,i]).filter(([r])=>!filter||(filte
 function line([text,rg]){const c=Array.from(text);let o='',p=0;for(const[a,b]of rg){o+=esc(c.slice(p,a).join(''))+'<em>'+esc(mask(c.slice(a,b).join('')))+'</em>';p=b}return`<div>${o+esc(c.slice(p).join(''))||'&nbsp;'}</div>`}
 function detail(){const r=sel,e=$('#side');if(!r){e.innerHTML='<div class="hero"><h2>Wybierz utwór</h2><small>Tu zobaczysz, ile ma przekleństw i gdzie.</small></div>';return}
  const t=r.track,done=r.verdict=='PROFANE'||r.verdict=='CLEAN',[b,c]=badge(r);
- e.innerHTML=`<div class="hero">${cover(t,'cv big')}<h2>${esc(t.title)}</h2><small>${esc(t.artist)}</small>`+
+ e.innerHTML=`<div class="hero">${cover(t,'cv big')}<h2>${esc(t.title)}</h2><small>${esc(t.artist)}</small><div style="margin-top:12px"><button class="p" onclick="openSong()">▶ Odtwórz w Spotify</button></div><small id="pm"></small>`+
  (done?`<div class="ring" style="--c:var(--${r.count?'red':'green'});--v:${r.count?Math.min(100,15+r.count*4):100}%"><span>${r.count}</span></div><small>${r.count?'przekleństw w tekście':'czysto jak łza'}</small>
  <div class="chips" style="justify-content:center">${Object.entries(r.words).map(([w,n])=>`<span class="pill bad">${esc(mask(w))} x${n}</span>`).join('')}</div>
  <button class="p" onclick="full=!full;detail()">${full?'Tylko przekleństwa':'Pokaż cały tekst'}</button><div class="lyr">${(full?r.full:r.lines).map(line).join('')}</div>`
  :`<div class="chips" style="justify-content:center"><span class="pill ${c}">${b}</span></div><small>${esc(r.note||(r.verdict=='NO_LYRICS'?'Tego tekstu nie ma w bazie LRCLIB.':''))}</small>`)+'</div>'}
+async function openSong(){try{const m=await api('open',sel.track);$('#pm').textContent=m}catch(e){$('#pm').textContent=e}}
 function pick(i){sel=list[i];full=false;rows();detail()}
 async function scan(tracks,auto){const g=++gen;list=tracks.map(t=>({track:t}));rows();let next=0;
  const work=async()=>{while(next<list.length&&g==gen){const i=next++;let r;try{r=await api('analyze',list[i].track)}catch(e){r={track:list[i].track,verdict:'ERROR',note:e}}

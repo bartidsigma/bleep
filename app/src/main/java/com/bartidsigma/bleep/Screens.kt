@@ -250,6 +250,11 @@ fun ReportCard(r: Report, censor: Boolean, expanded: Boolean, onClick: (() -> Un
             }
             if (expanded) {
                 Spacer(Modifier.height(12.dp))
+                val context = LocalContext.current
+                Button(onClick = { playInSpotify(context, r.track) }, colors = limeButtonColors()) {
+                    Text("▶  Odtwórz w Spotify", fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(10.dp))
                 when (r.verdict) {
                     Verdict.PENDING -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(color = CLime, modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
