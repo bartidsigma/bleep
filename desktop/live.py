@@ -48,14 +48,23 @@ class Clock:
         return self.pos + (self.now() - self.at if self.playing else 0)
 
 
-def synced_lyrics(title, artist, duration):
-    code, body, _ = core._http_json("https://lrclib.net/api/search?" + core.urllib.parse.urlencode(
-        {"track_name": core._clean_title(title), "artist_name": core._main_artist(artist)}))
-    if code != 200:
-        return None
+def pick_synced(results, duration):
+    ok = [o for o in results if o.get("syncedLyrics")]
+    if duration <= 0:  # length unknown: take LRCLIB's best match instead of rejecting everything
+        return ok[0]["syncedLyrics"] if ok else None
     # another edit of the song would shift every timestamp: allow 3 s of difference at most
-    ok = [o for o in core.json.loads(body) if o.get("syncedLyrics") and abs((o.get("duration") or 0) - duration) <= 3]
+    ok = [o for o in ok if abs((o.get("duration") or 0) - duration) <= 3]
     return min(ok, key=lambda o: abs(o["duration"] - duration))["syncedLyrics"] if ok else None
+
+
+def synced_lyrics(title, artist, duration):
+    title, artist = core._clean_title(title), core._main_artist(artist)
+    for query in ({"track_name": title, "artist_name": artist}, {"q": f"{artist} {title}"}):
+        code, body, _ = core._http_json("https://lrclib.net/api/search?" + core.urllib.parse.urlencode(query))
+        found = pick_synced(core.json.loads(body), duration) if code == 200 else None
+        if found:
+            return found
+    return None
 
 
 def _wav(noise):
@@ -72,12 +81,29 @@ class Muter:
     """Changes the volume of Spotify.exe only, via the Windows mixer (pycaw)."""
 
     def __init__(self, settings):
-        self.cfg, self.active = settings, False
+        self.cfg, self.active, self.seen = settings, False, -1
 
     def _volumes(self):
-        from pycaw.pycaw import AudioUtilities
-        return [s.SimpleAudioVolume for s in AudioUtilities.GetAllSessions()
-                if s.Process and s.Process.name().lower() == "spotify.exe"]
+        """Spotify's sliders on EVERY active output: it may play on headphones that aren't the default."""
+        import psutil
+        from comtypes import CLSCTX_ALL, CoCreateInstance
+        from pycaw.constants import CLSID_MMDeviceEnumerator
+        from pycaw.pycaw import IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume
+        enum = CoCreateInstance(CLSID_MMDeviceEnumerator, IMMDeviceEnumerator, CLSCTX_ALL)
+        devices = enum.EnumAudioEndpoints(0, 1)  # playback devices, active only
+        found = []
+        for i in range(devices.GetCount()):
+            manager = devices.Item(i).Activate(IAudioSessionManager2._iid_, CLSCTX_ALL, None)
+            sessions = manager.QueryInterface(IAudioSessionManager2).GetSessionEnumerator()
+            for j in range(sessions.GetCount()):
+                control = sessions.GetSession(j).QueryInterface(IAudioSessionControl2)
+                try:
+                    if psutil.Process(control.GetProcessId()).name().lower() == "spotify.exe":
+                        found.append(control.QueryInterface(ISimpleAudioVolume))
+                except psutil.Error:
+                    pass
+        self.seen = len(found)
+        return found
 
     def start(self, effect):
         if self.active:
@@ -119,13 +145,17 @@ async def _smtc(manager):
         pos = tl.position.total_seconds() * 1000
         if playing:  # the timeline is only refreshed now and then: add the age of the value
             pos += max(0, (datetime.now(timezone.utc) - tl.last_updated_time).total_seconds() * 1000)
-        return (props.title, props.artist, int(tl.end_time.total_seconds())), pos, playing
+        length = int((tl.end_time - tl.start_time).total_seconds())
+        if length <= 0 or tl.last_updated_time.year < 2000:
+            pos = None  # Spotify gave Windows no usable timeline
+        return (props.title, props.artist, max(0, length)), pos, playing
     return None
 
 
 class Live:
     def __init__(self, settings, spotify):
         self.cfg, self.sp, self.status, self.thread = settings, spotify, "Wyłączone", None
+        self.diag, self.note = "", ""
         self.stopping = threading.Event()
 
     @property
@@ -173,18 +203,29 @@ class Live:
         except Exception:
             manager = None
         clock, song, lyrics, spans, key, tick, last_api = Clock(), None, [None], [], None, 0, 0
-        current = None
+        current, api_song = None, None
         while not self.stopping.is_set():
             if tick % 5 == 0:
                 found = await _smtc(manager) if manager else None
-                if found:
-                    current, pos, playing = found
-                    clock.sync(pos, playing)
-                elif self.cfg.logged_in and time.monotonic() - last_api > 4:
+                good = bool(found and found[1] is not None)
+                if not good and self.cfg.logged_in and time.monotonic() - last_api > 4:
                     last_api = time.monotonic()  # fallback: progress_ms, every 4 s
-                    current = self._api(clock)
-                elif not self.cfg.logged_in:
-                    current = None
+                    api_song = self._api(clock)
+                if good:
+                    current, source = found[0], "Windows"
+                    clock.sync(found[1], found[2])
+                elif self.cfg.logged_in and api_song:
+                    current, source = api_song, "Spotify API"
+                else:
+                    current, source = (found[0] if found else None), "brak pozycji"
+                    clock.sync(0, False)
+                p = int(clock.position() / 1000)
+                self.diag = (f"źródło: {source} · pozycja {p // 60}:{p % 60:02d} · fragmenty do wyciszenia: {len(spans)}"
+                             f" · Spotify w mikserze: {'?' if muter.seen < 0 else muter.seen} {self.note}")
+                if tick % 100 == 0:
+                    muter._volumes()  # refresh the mixer count shown above
+                if current and source == "brak pozycji":
+                    self.status = "Spotify nie podaje Windowsowi pozycji utworu - zaloguj się do Spotify w Ustawieniach."
             if current != song:
                 muter.stop()
                 song, lyrics, key = current, [None], None
@@ -215,8 +256,10 @@ class Live:
             if not t or (o.get("device") or {}).get("type") != "Computer":
                 return None
             clock.sync(o.get("progress_ms") or 0, bool(o.get("is_playing")), (before + clock.now()) / 2)
+            self.note = ""
             return (t.title, t.artist, t.duration)
-        except (core.SpotifyError, OSError):
+        except (core.SpotifyError, OSError) as e:
+            self.note = f"· {e}"
             return None
 
     def _load(self, song, box):

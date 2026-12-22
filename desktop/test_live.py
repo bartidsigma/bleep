@@ -19,6 +19,12 @@ class TimingTest(unittest.TestCase):
         for w in "kurtka podjazd niebo posrebrzany pizza class hello gown".split():
             self.assertFalse(m.matches(w), w)
 
+    def test_unknown_duration_keeps_lyrics(self):
+        r = [{"syncedLyrics": "x", "duration": 200}]
+        self.assertEqual(live.pick_synced(r, 0), "x")
+        self.assertEqual(live.pick_synced(r, 202), "x")
+        self.assertIsNone(live.pick_synced(r, 230))
+
     def test_clock(self):
         t = [1000]
         c = live.Clock(lambda: t[0])

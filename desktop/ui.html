@@ -83,12 +83,12 @@ function show(n,open){if(n!=tab){gen++;list=[];sel=null;head='';filter=0}tab=n;
  $('#main').innerHTML=h;if(n=='search'){$('#qa').value=q.a;$('#qt').value=q.t;if(q.a||q.t)typed()}detail();if(n=='now')now();if(n=='live')drawLive()}
 async function drawLive(){const x=await api('live');if(tab!='live')return;
  const sl=(k,name,min,max)=>`<label>${name}: <b id="v${k}">${x[k]}</b> ms<input type="range" min="${min}" max="${max}" step="50" value="${x[k]}" style="width:100%;accent-color:var(--a)" oninput="$('#v${k}').textContent=this.value;save('${k}',+this.value)"></label>`;
- $('#live').innerHTML=`<button class="${x.running?'':'p'}" onclick="api('live','${x.running?'stop':'start'}').then(drawLive)">${x.running?'Wyłącz cenzurę':'Włącz cenzurę'}</button><p id="ls" style="margin:12px 0;color:var(--a)">${esc(x.status)}</p>
+ $('#live').innerHTML=`<button class="${x.running?'':'p'}" onclick="api('live','${x.running?'stop':'start'}').then(drawLive)">${x.running?'Wyłącz cenzurę':'Włącz cenzurę'}</button><p id="ls" style="margin:12px 0;color:var(--a)">${esc(x.status)}</p><p id="dg" style="margin-bottom:12px;color:var(--mut);font-size:12px;user-select:text">${esc(x.diag)}</p>
  <div class="chips">${[['beep','Beep'],['silence','Cisza'],['duck','Przycisz'],['noise','Szum']].map(([k,v])=>`<button class="${x.effect==k?'on':''}" onclick="save('effect','${k}').then(drawLive)">${v}</button>`).join('')}</div>
  ${sl('offset','Opóźnienie (w prawo = później)',-1500,1500)}${sl('margin','Margines',0,1000)}
  <label><input type="checkbox" ${x.whole?'checked':''} onchange="save('whole',this.checked)"> Wycisz całą linię (pewniejsze)</label><br>
  <button onclick="api('live','test')">Test dźwięku (włącz muzykę)</button>`}
-setInterval(async()=>{if(tab=='live'&&$('#ls'))$('#ls').textContent=(await api('live')).status},1000);
+setInterval(async()=>{if(tab=='live'&&$('#ls')){const x=await api('live');if($('#ls')){$('#ls').textContent=x.status;$('#dg').textContent=x.diag}}},1000);
 async function demo(){$('#qa').value='Przykładowy';typed();await new Promise(r=>setTimeout(r,2500));pick(1)}
 addEventListener('pywebviewready',async()=>{S=await api('state');theme();$('#ver').textContent=`v${S.version} (build ${S.build})`;show('search');setInterval(now,7000)});
 </script></body></html>

@@ -38,7 +38,7 @@ class Api:
             self._live.stop()
         elif action == "test":
             self._live.test()
-        return {"running": self._live.running, "status": self._live.status,
+        return {"running": self._live.running, "status": self._live.status, "diag": self._live.diag,
                 **{k: self._cfg[k] for k in ("effect", "offset", "margin", "whole")}}
 
     def call(self, name, *args):
@@ -122,7 +122,8 @@ def screenshot(window, path):
 
 def main():
     if "--check" in sys.argv:  # CI: prove the packed exe really contains the Windows audio/media modules
-        import comtypes, pycaw.pycaw, winrt.windows.media.control  # noqa: F401
+        import comtypes, winrt.windows.media.control  # noqa: F401
+        live.Muter(core.Settings())._volumes()  # exercises the mixer code on real Windows
         return
     shot = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "--shot" else None
     if shot:
