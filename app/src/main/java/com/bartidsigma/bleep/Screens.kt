@@ -129,6 +129,7 @@ fun BleepApp(vm: BleepViewModel) {
 
 @Composable
 fun Logo() {
+    val audio = LocalContext.current.getSystemService(android.media.AudioManager::class.java)
     // "ble" + "ep" with the last letters "censored" by a lime bar: the whole app idea in one word.
     Text(
         buildAnnotatedString {
@@ -137,7 +138,12 @@ fun Logo() {
         },
         fontSize = 30.sp,
         fontWeight = FontWeight.Black,
-        color = Color.White
+        color = Color.White,
+        modifier = Modifier.clickable {
+            for (action in listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) {
+                audio.dispatchMediaKeyEvent(android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+            }
+        }
     )
 }
 

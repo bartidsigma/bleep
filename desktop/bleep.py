@@ -31,6 +31,9 @@ class Api:
         self._sp = core.Spotify(self._cfg)
         self._live = live.Live(self._cfg, self._sp)
 
+    def _do_play(self):
+        live.play_pause()
+
     def _do_live(self, action=None):
         if action == "start":
             self._live.start()

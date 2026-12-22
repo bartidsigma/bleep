@@ -134,6 +134,26 @@ class Muter:
             self.cfg["saved_volume"] = -1
 
 
+async def _toggle():
+    from winrt.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as Manager
+    for s in (await Manager.request_async()).get_sessions():
+        if "spotify" in s.source_app_user_model_id.lower():
+            return await s.try_toggle_play_pause_async()
+    return False
+
+
+def play_pause():
+    """Toggle Spotify through Windows media controls; if it isn't listed there, press the media key."""
+    try:
+        if asyncio.run(_toggle()):
+            return
+    except Exception:
+        pass
+    import ctypes
+    for flags in (0, 2):  # key down, key up
+        ctypes.windll.user32.keybd_event(0xB3, 0, flags, 0)
+
+
 async def _smtc(manager):
     """Position from Windows' media controls (the counterpart of Android's MediaSession)."""
     for s in manager.get_sessions():

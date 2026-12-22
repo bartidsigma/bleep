@@ -31,7 +31,7 @@ input:focus,textarea:focus{border-color:var(--a);box-shadow:0 0 0 4px color-mix(
 .lyr{text-align:left;line-height:1.9;margin-top:12px}.lyr em{font-style:normal;font-weight:800;color:var(--red);background:#ff4d5e26;border-radius:6px;padding:1px 4px}
 label{display:block;margin:6px 0}.sw{width:46px;height:46px;border-radius:50%;padding:0;border:3px solid transparent}.sw.on{border-color:#fff}
 </style></head><body>
-<nav><h1>ble<b>ep</b></h1><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="tabs"></div><small id="ver"></small></nav>
+<nav><h1 onclick="api('play')" title="Play / pauza" style="cursor:pointer">ble<b>ep</b></h1><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="tabs"></div><small id="ver"></small></nav>
 <main id="main"></main><aside id="side"></aside>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
