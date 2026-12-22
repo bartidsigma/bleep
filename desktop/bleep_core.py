@@ -14,7 +14,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 try:  # written by the CI workflow just before packaging
     from _build import BUILD
 except ImportError:
@@ -460,8 +460,10 @@ class Spotify:
         if item.get("type") not in (None, "track"):
             return None
         artists = ", ".join(a.get("name", "") for a in item.get("artists", []) if a.get("name"))
+        imgs = (item.get("album") or {}).get("images") or []
         return Track(tid, name, artists, (item.get("album") or {}).get("name") or "",
-                     int(item.get("duration_ms") or 0) // 1000, bool(item.get("explicit")))
+                     int(item.get("duration_ms") or 0) // 1000, bool(item.get("explicit")),
+                     imgs[min(1, len(imgs) - 1)].get("url", "") if imgs else "")
 
     def current(self):
         code, body = self._get(f"{self.API}/me/player/currently-playing?additional_types=track")

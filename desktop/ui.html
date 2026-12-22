@@ -1,0 +1,85 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><style>
+:root{--bg:#0B0B0F;--card:#15151C;--card2:#22222D;--a:#C6FF3D;--red:#FF4D5E;--green:#3DDC97;--mut:#9797A6}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:14px "Segoe UI Variable","Segoe UI",sans-serif;background:var(--bg);color:#EDEDF2;height:100vh;display:grid;grid-template-columns:190px minmax(0,1fr) minmax(300px,38%);overflow:hidden;user-select:none}
+body:before,body:after{content:"";position:fixed;width:520px;height:520px;border-radius:50%;background:var(--a);filter:blur(140px);opacity:.13;top:-220px;left:-120px;z-index:-1;animation:drift 14s ease-in-out infinite alternate}
+body:after{left:auto;right:-200px;top:auto;bottom:-260px;background:var(--red);animation-delay:-7s}
+@keyframes drift{to{transform:translate(120px,90px) scale(1.2)}}
+nav{padding:22px 14px;display:flex;flex-direction:column;gap:6px;background:#0004}
+h1{font-size:34px;margin:0 8px 4px}h1 b{background:var(--a);color:#101014;border-radius:8px;padding:0 5px}
+.eq{display:flex;gap:4px;height:28px;align-items:center;margin:0 10px 18px}.eq i{width:5px;border-radius:5px;background:var(--a);animation:eq .9s ease-in-out infinite alternate;height:8px}
+.eq i:nth-child(2n){animation-delay:-.4s}.eq i:nth-child(3n){animation-delay:-.7s}@keyframes eq{to{height:28px}}
+button{font:inherit;font-weight:700;border:0;border-radius:99px;padding:10px 18px;cursor:pointer;background:var(--card2);color:#EDEDF2;transition:.18s}
+button:hover{transform:translateY(-1px);filter:brightness(1.2)}button.p,button.on{background:var(--a);color:#101014;box-shadow:0 6px 22px -8px var(--a)}
+nav button{text-align:left;background:none;color:var(--mut);border-radius:12px}nav button.on{color:#101014}
+small{color:var(--mut)}nav small{margin-top:auto;padding:0 8px}
+main,aside{overflow-y:auto;padding:22px;min-height:0}::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:var(--card2);border-radius:8px}
+h2{font-size:26px;margin-bottom:14px}
+input:not([type=checkbox]),textarea{width:100%;font:inherit;color:#fff;background:var(--card);border:1px solid var(--card2);border-radius:14px;padding:12px 16px;outline:0;margin-bottom:10px}
+input:focus,textarea:focus{border-color:var(--a);box-shadow:0 0 0 4px color-mix(in srgb,var(--a) 20%,transparent)}
+.row{display:flex;align-items:center;gap:12px;padding:9px;border-radius:16px;cursor:pointer;background:color-mix(in srgb,var(--card) 75%,transparent);margin-bottom:8px;border:1px solid transparent;transition:.18s;animation:in .35s both}
+.row:hover{transform:translateX(5px);background:var(--card2)}.row.sel{border-color:var(--a)}@keyframes in{from{opacity:0;transform:translateY(10px)}}
+.row>div{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row b{display:block;overflow:hidden;text-overflow:ellipsis}
+.cv{width:52px;height:52px;flex:none;border-radius:12px;background:var(--card2) center/cover}
+.pill{font-size:11px;font-weight:800;border-radius:99px;padding:5px 11px;background:#0006;color:var(--mut);white-space:nowrap}
+.bad{color:var(--red)}.good{color:var(--green)}.wait{animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.35}}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.hero{border-radius:26px;background:color-mix(in srgb,var(--card) 80%,transparent);border:1px solid var(--card2);padding:22px;text-align:center;animation:in .4s both;user-select:text}
+.big{width:190px;height:190px;border-radius:24px;margin:0 auto 14px;box-shadow:0 22px 50px -14px var(--a)}
+.ring{width:104px;height:104px;border-radius:50%;margin:14px auto;display:grid;place-items:center;background:conic-gradient(var(--c) var(--v),var(--card2) 0)}
+.ring span{width:84px;height:84px;border-radius:50%;background:var(--card);display:grid;place-content:center;font-size:30px;font-weight:800;color:var(--c)}
+.lyr{text-align:left;line-height:1.9;margin-top:12px}.lyr em{font-style:normal;font-weight:800;color:var(--red);background:#ff4d5e26;border-radius:6px;padding:1px 4px}
+label{display:block;margin:6px 0}.sw{width:46px;height:46px;border-radius:50%;padding:0;border:3px solid transparent}.sw.on{border-color:#fff}
+</style></head><body>
+<nav><h1>ble<b>ep</b></h1><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="tabs"></div><small id="ver"></small></nav>
+<main id="main"></main><aside id="side"></aside>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const NAMES={now:'Teraz gra',lists:'Playlisty',search:'Szukaj',set:'Ustawienia'};
+let S,tab='search',list=[],sel=null,full=false,gen=0,timer,filter=0,pls=null,q={a:'',t:''},head='';
+async function api(n,...a){const r=await pywebview.api.call(n,...a);if(r.error)throw r.error;return r.ok}
+function theme(){const p=S.palettes[S.palette],r=document.documentElement.style;r.setProperty('--bg',p.bg);r.setProperty('--card',p.card);r.setProperty('--card2',p.card2);r.setProperty('--a',p.primary)}
+const cover=(t,c='cv')=>`<div class="${c}" style="background-image:url('${esc(t.cover)}')"></div>`;
+const mask=w=>S.censor?w[0]+'*'.repeat(w.length-1):w;
+function badge(r){if(!r.verdict)return['...','wait'];return{PROFANE:['BLEEP x'+r.count,'bad'],CLEAN:['CZYSTE','good'],NO_LYRICS:['BRAK TEKSTU',''],INSTRUMENTAL:['INSTRUMENTAL',''],ERROR:['BŁĄD','bad']}[r.verdict]}
+function rows(){const shown=list.map((r,i)=>[r,i]).filter(([r])=>!filter||(filter==1?r.verdict=='PROFANE':r.verdict=='CLEAN'));
+ $('#rows')&&($('#rows').innerHTML=shown.map(([r,i])=>{const[b,c]=badge(r);return`<div class="row ${sel===r?'sel':''}" style="animation:none" onclick="pick(${i})">${cover(r.track)}<div><b>${esc(r.track.title)}</b><small>${esc(r.track.artist)}</small></div><span class="pill ${c}">${b}</span></div>`}).join(''));
+ const h=$('#head');if(h)h.textContent=head+(list.length?` · z przekleństwami: ${list.filter(r=>r.verdict=='PROFANE').length}/${list.length}`:'')}
+function line([text,rg]){const c=Array.from(text);let o='',p=0;for(const[a,b]of rg){o+=esc(c.slice(p,a).join(''))+'<em>'+esc(mask(c.slice(a,b).join('')))+'</em>';p=b}return`<div>${o+esc(c.slice(p).join(''))||'&nbsp;'}</div>`}
+function detail(){const r=sel,e=$('#side');if(!r){e.innerHTML='<div class="hero"><h2>Wybierz utwór</h2><small>Tu zobaczysz, ile ma przekleństw i gdzie.</small></div>';return}
+ const t=r.track,done=r.verdict=='PROFANE'||r.verdict=='CLEAN',[b,c]=badge(r);
+ e.innerHTML=`<div class="hero">${cover(t,'cv big')}<h2>${esc(t.title)}</h2><small>${esc(t.artist)}</small>`+
+ (done?`<div class="ring" style="--c:var(--${r.count?'red':'green'});--v:${r.count?Math.min(100,15+r.count*4):100}%"><span>${r.count}</span></div><small>${r.count?'przekleństw w tekście':'czysto jak łza'}</small>
+ <div class="chips" style="justify-content:center">${Object.entries(r.words).map(([w,n])=>`<span class="pill bad">${esc(mask(w))} x${n}</span>`).join('')}</div>
+ <button class="p" onclick="full=!full;detail()">${full?'Tylko przekleństwa':'Pokaż cały tekst'}</button><div class="lyr">${(full?r.full:r.lines).map(line).join('')}</div>`
+ :`<div class="chips" style="justify-content:center"><span class="pill ${c}">${b}</span></div><small>${esc(r.note||(r.verdict=='NO_LYRICS'?'Tego tekstu nie ma w bazie LRCLIB.':''))}</small>`)+'</div>'}
+function pick(i){sel=list[i];full=false;rows();detail()}
+async function scan(tracks,auto){const g=++gen;list=tracks.map(t=>({track:t}));rows();let next=0;
+ const work=async()=>{while(next<list.length&&g==gen){const i=next++;let r;try{r=await api('analyze',list[i].track)}catch(e){r={track:list[i].track,verdict:'ERROR',note:e}}
+  if(g!=gen)return;const was=sel===list[i];list[i]=r;if(was){sel=r;detail()}rows()}};
+ await Promise.all([work(),work(),work(),work()])}
+const fail=e=>{head=e;list=[];rows();const h=$('#head');if(h)h.textContent=e};
+function typed(){q={a:$('#qa').value,t:$('#qt').value};clearTimeout(timer);gen++;timer=setTimeout(async()=>{const a=q.a.trim(),t=q.t.trim();if(a.length<2&&t.length<2)return;const g=++gen;$('#head').textContent='Szukam...';
+ try{let tr;if(t){tr=await api('suggest',a,t);head='Podpowiedzi'}else{const x=await api('top',a);tr=x.tracks;head='Najpopularniejsze: '+x.name}if(g==gen){if(!tr.length)head='Brak wyników';scan(tr)}}catch(e){fail(e)}},450)}
+async function now(){if(tab!='now'||!S.logged)return;try{const t=await api('now');if(!t){$('#head').textContent='Na Spotify nic teraz nie gra.';return}$('#head').textContent='';
+ if(sel&&sel.track.id==t.id)return;sel={track:t};full=false;list=[sel];detail();await scan([t]);sel=list[0];rows();detail()}catch(e){$('#head').textContent=e}}
+async function openList(i){const p=pls[i];filter=0;head=p.name;show('lists',true);$('#head').textContent='Pobieram '+p.name+'...';try{scan(await api('tracks',p.id))}catch(e){fail(e)}}
+async function save(k,v){S[k]=v;await api('save',k,v)}
+async function login(){$('#msg').textContent='Dokończ logowanie w przeglądarce...';try{await api('login');S.logged=true;show('set')}catch(e){$('#msg').textContent=e}}
+function show(n,open){if(n!=tab){gen++;list=[];sel=null;head='';filter=0}tab=n;
+ $('#tabs').innerHTML=Object.entries(NAMES).map(([k,v])=>`<button class="${k==n?'on':''}" style="width:100%;margin-bottom:6px" onclick="show('${k}')">${v}</button>`).join('');
+ let h=`<h2>${NAMES[n]}</h2>`;
+ if((n=='now'||n=='lists')&&!S.logged)h+=`<p>Połącz Spotify w Ustawieniach.</p><br><button class="p" onclick="show('set')">Połącz</button>`;
+ else if(n=='search')h+=`<input id="qa" placeholder="Wykonawca" oninput="typed()"><input id="qt" placeholder="Tytuł piosenki" oninput="typed()"><small id="head">Wpisz wykonawcę albo tytuł</small><br><br><div id="rows"></div>`;
+ else if(n=='now')h+=`<small id="head">Łączę ze Spotify...</small><br><br><div id="rows"></div>`;
+ else if(n=='lists'&&open)h+=`<div class="chips"><button onclick="show('lists')">‹ Wróć</button>${['Wszystkie','Z przekleństwami','Czyste'].map((x,i)=>`<button onclick="filter=${i};rows()">${x}</button>`).join('')}</div><small id="head"></small><br><br><div id="rows"></div>`;
+ else if(n=='lists'){gen++;list=[];h+=`<div id="pl"><small>Pobieram...</small></div>`;api('playlists').then(x=>{pls=x;if(tab=='lists'&&$('#pl'))$('#pl').innerHTML=x.map((p,i)=>`<div class="row" onclick="openList(${i})"><div class="cv"></div><div><b>${esc(p.name)}</b><small>${p.total||''}</small></div><span class="pill">SKANUJ</span></div>`).join('')}).catch(e=>$('#pl')&&($('#pl').textContent=e))}
+ else h+=`<small>Redirect URI (dodaj w Spotify Dashboard)</small><input readonly value="${esc(S.redirect)}" style="user-select:text"><small>Client ID</small><input value="${esc(S.client_id)}" onchange="save('client_id',this.value.trim())">
+ <button class="p" onclick="${S.logged?"api('logout').then(()=>{S.logged=false;show('set')})":'login()'}">${S.logged?'Wyloguj':'Zaloguj ze Spotify'}</button> <small id="msg"></small>
+ <br><br><h2>Kolory</h2><div class="chips">${S.palettes.map((p,i)=>`<button class="sw ${i==S.palette?'on':''}" title="${p.name}" style="background:${p.primary}" onclick="save('palette',${i});theme();show('set')"></button>`).join('')}</div>
+ ${[['mild','Licz łagodne słowa'],['censor','Cenzuruj (k****)']].map(([k,v])=>`<label><input type="checkbox" ${S[k]?'checked':''} onchange="save('${k}',this.checked)"> ${v}</label>`).join('')}
+ <textarea rows="3" placeholder="Własne słowa, jedno w linii (kurw* = dowolna końcówka)" onchange="save('custom_words',this.value)">${esc(S.custom_words)}</textarea>`;
+ $('#main').innerHTML=h;if(n=='search'){$('#qa').value=q.a;$('#qt').value=q.t;if(q.a||q.t)typed()}detail();if(n=='now')now()}
+async function demo(){$('#qa').value='Przykładowy';typed();await new Promise(r=>setTimeout(r,2500));pick(1)}
+addEventListener('pywebviewready',async()=>{S=await api('state');theme();$('#ver').textContent=`v${S.version} (build ${S.build})`;show('search');setInterval(now,7000)});
+</script></body></html>

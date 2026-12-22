@@ -23,7 +23,7 @@ jobs:
 
       - name: Install build tools
         shell: bash
-        run: pip install pyinstaller pillow
+        run: pip install pyinstaller pillow pywebview
 
       - name: Build Bleep.exe
         shell: bash
@@ -31,7 +31,12 @@ jobs:
           set -o pipefail
           cd desktop
           echo "BUILD = ${{ github.run_number }}" > _build.py
-          pyinstaller --onefile --noconsole --name Bleep --icon bleep.ico bleep.py 2>&1 | tee ../build.log
+          pyinstaller --onefile --noconsole --name Bleep --icon bleep.ico --add-data "ui.html;." bleep.py 2>&1 | tee ../build.log
+
+      - name: Screenshot of the real app (demo data)
+        shell: bash
+        continue-on-error: true
+        run: timeout 90 desktop/dist/Bleep.exe --shot shot.png
 
       - uses: actions/upload-artifact@v4
         with:
@@ -48,7 +53,9 @@ jobs:
         with:
           tag_name: win-${{ github.run_number }}
           name: Bleep ${{ steps.ver.outputs.v }} (Windows, build ${{ github.run_number }})
-          files: desktop/dist/Bleep.exe
+          files: |
+            desktop/dist/Bleep.exe
+            shot.png
 
       - name: Publish build log on failure
         if: failure()
