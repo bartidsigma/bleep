@@ -43,6 +43,26 @@ class LrcLib(private val http: OkHttpClient) {
             result
         }
 
+    /**
+     * Time-stamped lyrics, or null. Stricter than fetch(): another edit of the song (more than 3 s
+     * longer or shorter) would put every timestamp in the wrong place.
+     */
+    suspend fun synced(title: String, artist: String, durationSec: Int): String? = withContext(Dispatchers.IO) {
+        try {
+            search("https://lrclib.net/api/search".toHttpUrl().newBuilder()
+                .addQueryParameter("track_name", cleanTitle(title))
+                .addQueryParameter("artist_name", mainArtist(artist))
+                .build())
+                .filter { it.str("syncedLyrics") != null && abs(it.optInt("duration") - durationSec) <= 3 }
+                .minByOrNull { abs(it.optInt("duration") - durationSec) }
+                ?.str("syncedLyrics")
+        } catch (e: IOException) {
+            null
+        } catch (e: org.json.JSONException) {
+            null
+        }
+    }
+
     private fun lookup(title: String, artist: String, album: String, dur: Int): LyricsResult {
         // 1) Exact lookup. Fast, but LRCLIB wants the metadata (esp. duration) to match closely.
         val getUrl = "https://lrclib.net/api/get".toHttpUrl().newBuilder()

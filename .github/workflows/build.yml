@@ -40,7 +40,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -o pipefail
-          gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee build.log
+          gradle --no-daemon --stacktrace testReleaseUnitTest assembleRelease 2>&1 | tee build.log
 
       - name: Package APK and source zip
         run: |

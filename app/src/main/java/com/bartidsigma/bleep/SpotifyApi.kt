@@ -225,6 +225,18 @@ class SpotifyApi(private val http: OkHttpClient, private val prefs: Prefs) {
         return parseTrack(item)
     }
 
+    data class Playback(val track: Track, val progressMs: Long, val playing: Boolean, val device: String)
+
+    /** Like currentlyPlaying(), plus position and which device is playing. */
+    suspend fun playback(): Playback? {
+        val (code, body) = get("$API/me/player?additional_types=track")
+        if (code == 204 || body.isBlank()) return null
+        ensureOk(code, body)
+        val o = JSONObject(body)
+        val track = parseTrack(o.optJSONObject("item") ?: return null) ?: return null
+        return Playback(track, o.optLong("progress_ms"), o.optBoolean("is_playing"), o.optJSONObject("device")?.str("type") ?: "")
+    }
+
     suspend fun playlists(): List<PlaylistInfo> {
         val out = ArrayList<PlaylistInfo>()
         var url: String? = "$API/me/playlists?limit=50"

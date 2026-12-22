@@ -19,6 +19,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
+        // if the process was killed while muted, give the volume back now
+        if (!CensorService.running.value) {
+            Censor.restore(getSystemService(android.media.AudioManager::class.java), Prefs(this))
+        }
         handleIntent(intent)
         setContent {
             BleepTheme {

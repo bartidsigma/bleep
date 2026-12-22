@@ -335,6 +335,7 @@ fun NowScreen(vm: BleepViewModel, onSettings: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Header("Sprawdzam, co aktualnie leci na Spotify")
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CensorCard(vm.prefs)
             if (!vm.loggedIn) {
                 InfoCard("Połącz Bleep ze Spotify, żeby sprawdzać utwory na bieżąco. Potrzebny jest Twój Client ID (Ustawienia).") {
                     Spacer(Modifier.height(12.dp))

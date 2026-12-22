@@ -17,6 +17,32 @@ class Prefs(context: Context) {
         get() = sp.getInt("palette", 0)
         set(v) { sp.edit().putInt("palette", v).apply() }
 
+    // live censoring
+    var effect: Int
+        get() = sp.getInt("effect", 0)
+        set(v) { sp.edit().putInt("effect", v).apply() }
+
+    var offset: Int
+        get() = sp.getInt("offset", 0)
+        set(v) { sp.edit().putInt("offset", v).apply() }
+
+    var margin: Int
+        get() = sp.getInt("margin", 250)
+        set(v) { sp.edit().putInt("margin", v).apply() }
+
+    var wholeLine: Boolean
+        get() = sp.getBoolean("whole_line", false)
+        set(v) { sp.edit().putBoolean("whole_line", v).apply() }
+
+    // commit(), not apply(): these must be on disk before the volume changes
+    var savedVolume: Int
+        get() = sp.getInt("saved_volume", -1)
+        set(v) { sp.edit().putInt("saved_volume", v).commit() }
+
+    var mutedTo: Int
+        get() = sp.getInt("muted_to", 0)
+        set(v) { sp.edit().putInt("muted_to", v).commit() }
+
     var includeMild: Boolean
         get() = sp.getBoolean("mild", true)
         set(v) { sp.edit().putBoolean("mild", v).apply() }
