@@ -30,6 +30,7 @@ jobs:
         run: |
           set -o pipefail
           cd desktop
+          echo "BUILD = ${{ github.run_number }}" > _build.py
           pyinstaller --onefile --noconsole --name Bleep --icon bleep.ico bleep.py 2>&1 | tee ../build.log
 
       - uses: actions/upload-artifact@v4
@@ -37,11 +38,16 @@ jobs:
           name: Bleep-windows
           path: desktop/dist/Bleep.exe
 
+      - name: Read version
+        id: ver
+        shell: bash
+        run: echo "v=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: win-${{ github.run_number }}
-          name: Bleep for Windows ${{ github.run_number }}
+          name: Bleep ${{ steps.ver.outputs.v }} (Windows, build ${{ github.run_number }})
           files: desktop/dist/Bleep.exe
 
       - name: Publish build log on failure

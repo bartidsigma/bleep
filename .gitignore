@@ -9,3 +9,5 @@ captures/
 build.log
 last.txt
 dist/
+desktop/_build.py
+__pycache__/

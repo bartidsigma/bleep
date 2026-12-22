@@ -14,6 +14,23 @@ import urllib.request
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+VERSION = "1.2.0"
+try:  # written by the CI workflow just before packaging
+    from _build import BUILD
+except ImportError:
+    BUILD = 0
+
+# Same order as in the Android app.
+PALETTES = [
+    {"name": "Limonka", "bg": "#0B0B0F", "card": "#15151C", "card2": "#22222D", "primary": "#C6FF3D"},
+    {"name": "Fiolet", "bg": "#0D0A14", "card": "#171221", "card2": "#241C33", "primary": "#B388FF"},
+    {"name": "Ocean", "bg": "#08101A", "card": "#0F1B2A", "card2": "#18293D", "primary": "#2DD4FF"},
+    {"name": "Słońce", "bg": "#120C08", "card": "#1D140D", "card2": "#2D2016", "primary": "#FFA62B"},
+    {"name": "Róż", "bg": "#140A10", "card": "#201119", "card2": "#321A28", "primary": "#FF6FB5"},
+]
+# A Spotify Client ID is a public identifier (PKCE uses no secret), so shipping it as a default is safe.
+DEFAULT_CLIENT_ID = "e87c4af37c3546549611482d2026f9dc"
+
 REDIRECT_PORT = 8888
 # Spotify allows plain http only for loopback addresses (127.0.0.1), which is exactly what a desktop app needs.
 REDIRECT = f"http://127.0.0.1:{REDIRECT_PORT}/callback"
@@ -25,7 +42,7 @@ UA = "Bleep/1.0 (https://github.com/bartidsigma/bleep)"
 
 CFG_DIR = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "Bleep")
 CFG_FILE = os.path.join(CFG_DIR, "settings.json")
-DEFAULTS = {"client_id": "", "mild": True, "censor": True, "custom_words": "",
+DEFAULTS = {"client_id": DEFAULT_CLIENT_ID, "palette": 0, "mild": True, "censor": True, "custom_words": "",
             "access": "", "refresh": "", "expires": 0}
 
 
@@ -87,6 +104,7 @@ class Report:
     words: dict = field(default_factory=dict)
     lines: list = field(default_factory=list)  # (text, [(start, end), ...]) with end exclusive
     note: str = ""
+    full: list = field(default_factory=list)  # every lyrics line, same shape as `lines`
 
 
 # ------------------------------------------------------------------ profanity
@@ -172,10 +190,12 @@ def _tokens(s: str):
 
 
 def scan(lyrics: str, matcher: Matcher):
-    words, lines, total = {}, [], 0
+    words, lines, full, total = {}, [], [], 0
     for raw in lyrics.splitlines():
         line = raw.strip()
         if not line:
+            if full and full[-1][0]:  # one blank line between verses in the full-text view
+                full.append(("", []))
             continue
         folded = fold(line)
         ranges = []
@@ -187,7 +207,8 @@ def scan(lyrics: str, matcher: Matcher):
                 words[w] = words.get(w, 0) + 1
         if ranges:
             lines.append((line, ranges))
-    return total, words, lines
+        full.append((line, ranges))
+    return total, words, lines, full
 
 
 # ------------------------------------------------------------------ LRCLIB (lyrics)
@@ -284,8 +305,8 @@ def _search(params):
 def analyze(track: Track, matcher: Matcher) -> Report:
     kind, payload = fetch_lyrics(track)
     if kind == "found":
-        total, words, lines = scan(payload, matcher)
-        return Report(track, PROFANE if total else CLEAN, total, words, lines)
+        total, words, lines, full = scan(payload, matcher)
+        return Report(track, PROFANE if total else CLEAN, total, words, lines, full=full)
     if kind == "instrumental":
         return Report(track, INSTRUMENTAL)
     if kind == "notfound":

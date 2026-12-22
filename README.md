@@ -26,3 +26,10 @@ Locally: open in Android Studio, or `gradle assembleDebug`.
 `desktop/` holds the PC version (Python + tkinter, packed with PyInstaller). Download `Bleep.exe` from the latest
 `win-*` Release. Spotify Redirect URI for it: `http://127.0.0.1:8888/callback` (add it next to the Android one).
 The Szukaj tab uses Deezer's public API for popular songs, as-you-type hints and covers (no login needed).
+
+## 1.2.0
+
+- Five colour palettes (Settings), matching app icon. On Windows the window/taskbar icon follows the palette;
+  the icon of the `.exe` file itself stays the default one.
+- "Show full text" view with highlighted words.
+- Version numbers: edit `VERSION` (Android) and `VERSION` in `desktop/bleep_core.py`; build numbers come from CI.
