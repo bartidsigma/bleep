@@ -20,7 +20,7 @@ input:focus,textarea:focus{border-color:var(--a);box-shadow:0 0 0 4px color-mix(
 .row{display:flex;align-items:center;gap:12px;padding:9px;border-radius:16px;cursor:pointer;background:color-mix(in srgb,var(--card) 75%,transparent);margin-bottom:8px;border:1px solid transparent;transition:.18s;animation:in .35s both}
 .row:hover{transform:translateX(5px);background:var(--card2)}.row.sel{border-color:var(--a)}@keyframes in{from{opacity:0;transform:translateY(10px)}}
 .row>div{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row b{display:block;overflow:hidden;text-overflow:ellipsis}
-.cv{width:52px;height:52px;flex:none;border-radius:12px;background:var(--card2) center/cover}
+.row>.cv{flex:none}.cv{width:52px;height:52px;flex:none;border-radius:12px;background:var(--card2) center/cover}
 .pill{font-size:11px;font-weight:800;border-radius:99px;padding:5px 11px;background:#0006;color:var(--mut);white-space:nowrap}
 .bad{color:var(--red)}.good{color:var(--green)}.wait{animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.35}}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
