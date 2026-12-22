@@ -28,5 +28,6 @@ data class Report(
     val hitCount: Int = 0,
     val words: Map<String, Int> = emptyMap(),
     val lines: List<HitLine> = emptyList(),
-    val note: String? = null
+    val note: String? = null,
+    val full: List<HitLine> = emptyList()   // the whole lyrics, for the "show full text" view
 )

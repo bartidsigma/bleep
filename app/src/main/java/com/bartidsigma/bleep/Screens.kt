@@ -3,6 +3,11 @@ package com.bartidsigma.bleep
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.remember
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -297,6 +302,18 @@ fun ReportCard(r: Report, censor: Boolean, expanded: Boolean, onClick: (() -> Un
                     }
                     Verdict.INSTRUMENTAL -> Text("To utwór instrumentalny.", color = CMuted, fontSize = 13.sp)
                     Verdict.ERROR -> Text(r.note ?: "Coś poszło nie tak.", color = CAmber, fontSize = 13.sp)
+                }
+                if (r.full.isNotEmpty()) {
+                    var showFull by remember(r.track.id) { mutableStateOf(false) }
+                    TextButton(onClick = { showFull = !showFull }) {
+                        Text(if (showFull) "Ukryj cały tekst" else "Pokaż cały tekst", color = CLime, fontWeight = FontWeight.Bold)
+                    }
+                    if (showFull) {
+                        r.full.forEach {
+                            if (it.text.isEmpty()) Spacer(Modifier.height(10.dp))
+                            else Text(highlighted(it, censor), color = Color(0xFFCFCFD8), fontSize = 14.sp)
+                        }
+                    }
                 }
                 if (r.track.explicit && r.verdict == Verdict.PROFANE) {
                     Spacer(Modifier.height(8.dp))
@@ -599,6 +616,24 @@ fun SettingsScreen(vm: BleepViewModel) {
                 }
             }
 
+            InfoCard("Kolory i ikona: " + PALETTES[Pal.index].name) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    PALETTES.forEachIndexed { i, p ->
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(p.primary)
+                                .border(if (Pal.index == i) 3.dp else 0.dp, if (Pal.index == i) Color.White else p.primary, CircleShape)
+                                .clickable { vm.setPalette(i) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Ikona na ekranie telefonu zmieni się po chwili.", color = CMuted, fontSize = 12.sp)
+            }
+
             InfoCard("Wykrywanie") {
                 Spacer(Modifier.height(8.dp))
                 SwitchRow("Uwzględniaj łagodne słowa (damn, cholera, dupa...)", vm.includeMild) { vm.updateIncludeMild(it) }
@@ -613,6 +648,12 @@ fun SettingsScreen(vm: BleepViewModel) {
             }
 
             InfoCard("O aplikacji") {
+                Spacer(Modifier.height(6.dp))
+                val info = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0) }
+                Text(
+                    "Bleep ${info.versionName} (build ${PackageInfoCompat.getLongVersionCode(info)})",
+                    color = CLime, fontWeight = FontWeight.Bold
+                )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Utwory pochodzą ze Spotify, teksty z LRCLIB (lrclib.net) - darmowej, otwartej bazy. " +

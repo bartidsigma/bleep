@@ -81,17 +81,22 @@ object Profanity {
         }
     }
 
-    data class ScanResult(val total: Int, val words: Map<String, Int>, val lines: List<HitLine>)
+    data class ScanResult(val total: Int, val words: Map<String, Int>, val lines: List<HitLine>, val all: List<HitLine>)
 
     private val token = Regex("[a-z]+")
 
     fun scan(lyrics: String, matcher: Matcher): ScanResult {
         val words = LinkedHashMap<String, Int>()
         val lines = ArrayList<HitLine>()
+        val all = ArrayList<HitLine>()
         var total = 0
         for (raw in lyrics.lines()) {
             val line = raw.trim()
-            if (line.isEmpty()) continue
+            if (line.isEmpty()) {
+                // keep one empty line between verses in the full-text view
+                if (all.isNotEmpty() && all.last().text.isNotEmpty()) all.add(HitLine("", emptyList()))
+                continue
+            }
             val folded = fold(line)
             val ranges = ArrayList<IntRange>()
             for (m in token.findAll(folded)) {
@@ -102,7 +107,8 @@ object Profanity {
                 }
             }
             if (ranges.isNotEmpty()) lines.add(HitLine(line, ranges))
+            all.add(HitLine(line, ranges))
         }
-        return ScanResult(total, words, lines)
+        return ScanResult(total, words, lines, all)
     }
 }

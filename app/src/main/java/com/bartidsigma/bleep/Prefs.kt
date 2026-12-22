@@ -2,13 +2,20 @@ package com.bartidsigma.bleep
 
 import android.content.Context
 
+// A Spotify Client ID is a public identifier (PKCE login uses no secret), so it is safe to ship as a default.
+private const val DEFAULT_CLIENT_ID = "e87c4af37c3546549611482d2026f9dc"
+
 /** Tiny wrapper over SharedPreferences: settings + Spotify tokens, all stored only on this phone. */
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("bleep", Context.MODE_PRIVATE)
 
     var clientId: String
-        get() = sp.getString("client_id", "") ?: ""
+        get() = sp.getString("client_id", DEFAULT_CLIENT_ID) ?: DEFAULT_CLIENT_ID
         set(v) { sp.edit().putString("client_id", v).apply() }
+
+    var palette: Int
+        get() = sp.getInt("palette", 0)
+        set(v) { sp.edit().putInt("palette", v).apply() }
 
     var includeMild: Boolean
         get() = sp.getBoolean("mild", true)

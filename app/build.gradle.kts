@@ -12,8 +12,9 @@ android {
         applicationId = "com.bartidsigma.bleep"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        // versionCode must grow with every release so Android accepts the update: CI build number + offset.
+        versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
+        versionName = rootProject.file("VERSION").readText().trim()
     }
 
     // One permanent signing key (kept in GitHub secrets, see the workflow). Android only installs an APK

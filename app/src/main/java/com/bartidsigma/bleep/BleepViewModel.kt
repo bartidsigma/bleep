@@ -1,6 +1,8 @@
 package com.bartidsigma.bleep
 
 import android.app.Application
+import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +40,35 @@ class BleepViewModel(app: Application) : AndroidViewModel(app) {
     private val lrc = LrcLib(http)
     private val spotify = SpotifyApi(http, prefs)
     private val deezer = Deezer(http)
+
+    init {
+        Pal.index = prefs.palette.coerceIn(0, PALETTES.lastIndex)
+    }
+
+    // ----- colours + launcher icon -----
+    fun setPalette(i: Int) {
+        Pal.index = i
+        prefs.palette = i
+        applyIcon(i)
+    }
+
+    /**
+     * An installed app cannot repaint its icon, but it can switch which "activity-alias" (each with its own
+     * icon, see the manifest) is shown in the launcher. Enable the new one first so there is never none.
+     */
+    private fun applyIcon(i: Int) {
+        val ctx = getApplication<Application>()
+        val pm = ctx.packageManager
+        fun set(k: Int, state: Int) = pm.setComponentEnabledSetting(
+            ComponentName(ctx.packageName, "com.bartidsigma.bleep.Icon$k"), state, PackageManager.DONT_KILL_APP
+        )
+        try {
+            set(i, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+            for (k in PALETTES.indices) if (k != i) set(k, PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+        } catch (e: Exception) {
+            // some launchers/ROMs refuse; the in-app colours still change
+        }
+    }
 
     // ----- settings -----
     var clientId by mutableStateOf(prefs.clientId)
@@ -104,7 +135,7 @@ class BleepViewModel(app: Application) : AndroidViewModel(app) {
         return when (val r = lrc.fetch(track.title, track.artist, track.album, track.durationSec)) {
             is LyricsResult.Found -> {
                 val s = Profanity.scan(r.text, m)
-                Report(track, if (s.total > 0) Verdict.PROFANE else Verdict.CLEAN, s.total, s.words, s.lines)
+                Report(track, if (s.total > 0) Verdict.PROFANE else Verdict.CLEAN, s.total, s.words, s.lines, full = s.all)
             }
             is LyricsResult.Instrumental -> Report(track, Verdict.INSTRUMENTAL)
             is LyricsResult.NotFound -> Report(track, Verdict.NO_LYRICS)

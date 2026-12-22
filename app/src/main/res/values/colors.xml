@@ -1,4 +1,8 @@
 <resources>
     <color name="bg">#FF0B0B0F</color>
-    <color name="ic_launcher_background">#FF0B0B0F</color>
+    <color name="ic_bg_0">#0B0B0F</color>
+    <color name="ic_bg_1">#0D0A14</color>
+    <color name="ic_bg_2">#08101A</color>
+    <color name="ic_bg_3">#120C08</color>
+    <color name="ic_bg_4">#140A10</color>
 </resources>

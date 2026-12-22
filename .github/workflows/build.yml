@@ -53,11 +53,15 @@ jobs:
           name: Bleep
           path: dist/*
 
+      - name: Read version
+        id: ver
+        run: echo "v=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Bleep build ${{ github.run_number }}
+          name: Bleep ${{ steps.ver.outputs.v }} (Android, build ${{ github.run_number }})
           files: dist/*
 
       - name: Publish build log on failure
