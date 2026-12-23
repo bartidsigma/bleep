@@ -14,7 +14,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-VERSION = "1.4.4"
+VERSION = "1.4.6"
 try:  # written by the CI workflow just before packaging
     from _build import BUILD
 except ImportError:

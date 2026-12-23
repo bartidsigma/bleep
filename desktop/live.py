@@ -57,14 +57,53 @@ def pick_synced(results, duration):
     return min(ok, key=lambda o: abs(o["duration"] - duration))["syncedLyrics"] if ok else None
 
 
+def _search(query):
+    """LRCLIB results that have timestamps. A slow or failed request is retried and then REPORTED:
+    it must not look like "this song has no synced lyrics"."""
+    error = ""
+    for _ in range(3):
+        try:
+            code, body, _headers = core._http_json(
+                "https://lrclib.net/api/search?" + core.urllib.parse.urlencode(query), timeout=25)
+            if code == 200:
+                return [o for o in core.json.loads(body) if o.get("syncedLyrics")]
+            error = f"błąd {code}"
+        except (OSError, ValueError) as e:
+            error = str(e)
+        time.sleep(1.5)
+    raise OSError(f"LRCLIB: {error}")
+
+
 def synced_lyrics(title, artist, duration):
+    """Returns (lrc or None, note). The song length Windows reports is not reliable, unlike on the
+    phone, so there are two fallbacks after the strict match."""
     title, artist = core._clean_title(title), core._main_artist(artist)
+    found = []
     for query in ({"track_name": title, "artist_name": artist}, {"q": f"{artist} {title}"}):
-        code, body, _ = core._http_json("https://lrclib.net/api/search?" + core.urllib.parse.urlencode(query))
-        found = pick_synced(core.json.loads(body), duration) if code == 200 else None
-        if found:
-            return found
-    return None
+        found += _search(query)
+        lrc = pick_synced(found, duration)
+        if lrc:
+            return lrc, ""
+
+    def same(name, who):
+        return core.fold(title) in core.fold(name or "") and core.fold(artist) in core.fold(who or "")
+
+    matching = [o for o in found if same(o.get("trackName"), o.get("artistName"))]
+    if not matching:
+        return None, "LRCLIB nie ma tekstu z czasami dla tego utworu"
+    # 1) ask Deezer how long the song really is
+    try:
+        for t in core.suggest_tracks(artist, title, 5):
+            if t.duration > 0 and same(t.title, t.artist):
+                lrc = pick_synced(matching, t.duration)
+                if lrc:
+                    return lrc, ""
+    except (OSError, ValueError):
+        pass
+    # 2) same song, different length: better slightly shifted than no censoring, but say so
+    best = min(matching, key=lambda o: abs((o.get("duration") or 0) - duration))
+    return best["syncedLyrics"], (f"uwaga: tekst z wersji {int(best.get('duration') or 0)} s, u Ciebie {duration} s"
+                                  " - w razie czego przesuń opóźnienie")
 
 
 def _wav(noise):
@@ -240,7 +279,7 @@ class Live:
                     current, source = (found[0] if found else None), "brak pozycji"
                     clock.sync(0, False)
                 p = int(clock.position() / 1000)
-                self.diag = (f"źródło: {source} · pozycja {p // 60}:{p % 60:02d} · fragmenty do wyciszenia: {len(spans)}"
+                self.diag = (f"{current[1] + ' - ' + current[0] + f' ({current[2]} s)' if current else '-'} · źródło: {source} · pozycja {p // 60}:{p % 60:02d} · fragmenty do wyciszenia: {len(spans)}"
                              f" · Spotify w mikserze: {'?' if muter.seen < 0 else muter.seen} {self.note}")
                 if tick % 100 == 0:
                     muter._volumes()  # refresh the mixer count shown above
@@ -284,8 +323,12 @@ class Live:
 
     def _load(self, song, box):
         self.status = f"Szukam tekstu: {song[0]}"
-        try:
-            box[0] = synced_lyrics(*song)
-        except (OSError, ValueError):
-            pass
-        self.status = f"Pilnuję: {song[0]}" if box[0] else f"{song[0]}: brak zsynchronizowanego tekstu - nic nie wyciszam."
+        for attempt in range(3):
+            try:
+                box[0], note = synced_lyrics(*song)
+            except (OSError, ValueError) as e:
+                self.status = f"{song[0]}: nie udało się pobrać tekstu ({e}). Próbuję ponownie."
+                time.sleep(5)
+                continue
+            self.status = f"Pilnuję: {song[0]}. {note}" if box[0] else f"{song[0]}: {note} - nic nie wyciszam."
+            return

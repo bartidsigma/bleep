@@ -29,6 +29,13 @@ jobs:
         shell: bash
         run: cd desktop && python -m unittest -v test_live
 
+      - name: Real lyrics lookup on Windows
+        shell: bash
+        continue-on-error: true
+        env:
+          PYTHONUTF8: '1'
+        run: cd desktop && timeout 240 python lyrics_check.py 2>&1 | tee ../lyrics.txt
+
       - name: Build Bleep.exe
         shell: bash
         run: |
@@ -54,7 +61,7 @@ jobs:
       - name: Read version
         id: ver
         shell: bash
-        run: echo "v=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+        run: echo "v=$(cd desktop && python -c 'import bleep_core; print(bleep_core.VERSION)')" >> "$GITHUB_OUTPUT"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -64,6 +71,7 @@ jobs:
           files: |
             desktop/dist/Bleep.exe
             shot.png
+            lyrics.txt
 
       - name: Publish build log on failure
         if: failure()
