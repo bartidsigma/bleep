@@ -1,0 +1,135 @@
+<!doctype html><html lang="pl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bleep • Lokalnie</title>
+<style>
+body{background:#0b0b0f;color:white;font:16px/1.5 system-ui;margin:0 auto;padding:24px;max-width:560px}
+b,output{color:#c6ff3d}small{color:#b4b4c2}section{background:#191920;padding:20px;border-radius:22px}
+input,button,audio,output{box-sizing:border-box;width:100%;margin:8px 0;display:block}
+input,button{background:#292935;border:none;color:white;border-radius:14px;padding:13px;font:inherit}
+button{color:#111;background:#c6ff3d;font-weight:700;cursor:pointer}button:disabled{opacity:.5}
+[hidden]{display:none}
+</style>
+<h1>ble<b>ep</b> · Lokalnie</h1>
+<p>Wybierz własną piosenkę. Przy przekleństwach zostanie sam podkład. AI może zostawić ślady wokalu, a czasy słów są szacowane.</p>
+<section><form id="form"><fieldset style="border:0;padding:0;min-width:0">
+<label>Plik audio<input id="file" type="file" accept="audio/*" required></label>
+<label>Wykonawca<input id="artist" required></label><label>Tytuł<input id="title" required></label>
+<small>Do LRCLIB trafią wykonawca i tytuł. Audio zostaje na urządzeniu. Pobranie modelu i bibliotek wymaga ok. 200 MB transferu. Zostaw okno otwarte.</small>
+<button>Przygotuj utwór</button></fieldset></form>
+<output aria-live="polite"></output><audio controls hidden></audio></section>
+<script>
+const $=s=>document.querySelector(s), say=s=>$('output').textContent=s;
+const rate=44100, player=$('audio');
+const words=["japierd*","kurv*","qrw*","suke","sukami","sukom","ciota","cioto","cioty","gownian*","gowni*","gowienk*","clusterfuck*","mindfuck*","dumbfuck*","unfuck*","fuk","fukin","dumbass*","jackass*","smartass*","kurw*","skurw*","kurewsk*","skurwysyn*","chuj*","huj*","pizd*","cwel*","dziwk*","kutas*","fiut*","gowno*","gowniar*","ciul*","sukinsyn*","suka","suki","cipa","cipe","cipy","cipka","cipki","zasran*","wysran*","srac","sral","sraj","sranie","fuck*","motherfuck*","shit*","bullshit*","dipshit*","horseshit*","bitch*","bastard*","cunt*","asshole*","arsehole*","dickhead*","dick","dicks","cock","cocks","cocksuck*","pussy","pussies","whore*","slut*","nigga*","nigger*","faggot*","fag","twat","wank*","prick","tits","titties","bollocks","jizz*","dupa","dupe","dupy","dupie","dupek","dupki","kurde","kurna","kurcze","psiakrew","cholera","cholern*","szlag*","szmat*","wkurz*","zadupi*","dupsk*","damn*","dammit","goddamn*","hell","crap*","ass","asses","piss*","douche*","bloody"];
+const fold=s=>s.toLowerCase().replaceAll('ł','l').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function matches(w){
+  return /^(nie|naj|po)?(za|wy|po|na|od|ode|do|roz|roze|u|prze|przy|przed|nad|ob|o|w|we|s|z|pod|pode)?(kurw|jeb|pierd|chuj|huj|pizd)/.test(w)
+    || words.some(p=>p.endsWith('*')?w.startsWith(p.slice(0,-1)):w===p);
+}
+function plan(lrc,length){
+  const stamp=/\[(\d+):(\d+(?:\.\d+)?)\]/g, lines=[], spans=[];
+  for(const raw of lrc.split('\n')){
+    for(const m of raw.matchAll(stamp)) lines.push([60*Number(m[1])+Number(m[2]),fold(raw.replace(stamp,'').trim())]);
+  }
+  lines.sort((a,b)=>a[0]-b[0]);
+  lines.forEach(([start,line],i)=>{
+    const duration=Math.min(.09*line.length+.5,(lines[i+1]?.[0]??length/rate)-start);
+    for(const m of line.matchAll(/[a-z]+/g)){
+      if(!matches(m[0]))continue;
+      const a=Math.max(0,Math.floor(rate*(start+duration*m.index/line.length-.18)));
+      const b=Math.min(length,Math.ceil(rate*(start+duration*(m.index+m[0].length)/line.length+.18)));
+      if(a>=b)continue;
+      const last=spans.at(-1);
+      if(last && a<=last[1])last[1]=Math.max(last[1],b);
+      else spans.push([a,b]);
+    }
+  });
+  return spans;
+}
+let model;
+async function getModel(){
+  if(model)return model;
+  say('Pobieram Demucs i uruchamiam AI…');
+  const ort=await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.bundle.min.mjs');
+  ort.env.wasm.numThreads=1;
+  ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
+  const {DemucsProcessor}=await import('https://cdn.jsdelivr.net/npm/demucs-web@1.0.2/src/index.js');
+  const ai=new DemucsProcessor({ort,sessionOptions:{executionProviders:['wasm']},
+    onDownloadProgress:(n,total)=>say('Model AI · '+Math.round(100*n/total)+'%')});
+  await ai.loadModel('https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx');
+  return model=ai;
+}
+async function render(channels,spans,ai){
+  // Read context from the original even when two windows overlap.
+  const out=channels.map(c=>c.slice()), pad=rate, chunk=rate*3, fade=882;
+  let done=0;
+  for(const [a,b] of spans){
+    say('Oddzielam wokal · '+(++done)+' / '+spans.length);
+    for(let i=a;i<b;i+=chunk){
+      const end=Math.min(b,i+chunk);
+      const inputs=channels.map(c=>{
+        const buf=new Float32Array(chunk+2*pad);
+        buf.set(c.subarray(Math.max(0,i-pad),i+chunk+pad),Math.max(0,pad-i));
+        return buf;
+      });
+      const r=await ai.separate(inputs[0],inputs[1]||inputs[0]);
+      for(let j=i;j<end;j++){
+        const mix=Math.min(1,(j-a)/fade,(b-j)/fade), k=j-i+pad;
+        out.forEach((c,n)=>{
+          const side=n?'right':'left';
+          const beat=r.drums[side][k]+r.bass[side][k]+r.other[side][k];
+          c[j]+=mix*(beat-c[j]);
+        });
+      }
+    }
+  }
+  return out;
+}
+function wav(ch){
+  const size=ch[0].length*ch.length*2, v=new DataView(new ArrayBuffer(44+size));
+  const tag=(i,s)=>[...s].forEach((x,j)=>v.setUint8(i+j,x.charCodeAt(0)));
+  tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data');
+  for(const [i,n] of [[4,36+size],[16,16],[24,rate],[28,rate*ch.length*2],[40,size]])v.setUint32(i,n,true);
+  for(const [i,n] of [[20,1],[22,ch.length],[32,ch.length*2],[34,16]])v.setUint16(i,n,true);
+  let p=44;
+  for(let i=0;i<ch[0].length;i++)for(const c of ch){v.setInt16(p,32767*Math.max(-1,Math.min(1,c[i])),true);p+=2}
+  return new Blob([v],{type:'audio/wav'});
+}
+$('#file').onchange=e=>{
+  const parts=e.target.files[0]?.name.replace(/\.[^.]+$/,'').split(' - ')||[];
+  $('#artist').value=parts.length>1?parts.shift():'';
+  $('#title').value=parts.join(' - ');
+  player.pause();player.hidden=true;
+};
+$('#form').onsubmit=async e=>{
+  e.preventDefault();
+  $('fieldset').disabled=true;
+  player.pause();player.hidden=true;
+  if(player.src)URL.revokeObjectURL(player.src);
+  player.removeAttribute('src');player.load();
+  try{
+    say('Czytam plik…');
+    const ctx=new OfflineAudioContext(2,1,rate);
+    const audio=await ctx.decodeAudioData(await $('#file').files[0].arrayBuffer());
+    if(audio.numberOfChannels>2)throw Error('Wybierz plik mono lub stereo.');
+    say('Szukam tekstu z czasami…');
+    const q=new URLSearchParams({artist_name:$('#artist').value.trim(),track_name:$('#title').value.trim()});
+    const response=await fetch('https://lrclib.net/api/search?'+q);
+    if(!response.ok)throw Error('LRCLIB: '+response.status);
+    const distance=t=>Math.abs(t.duration-audio.duration);
+    const track=(await response.json()).filter(t=>t.syncedLyrics && distance(t)<5 &&
+      fold(t.trackName)===fold(q.get('track_name')) && fold(t.artistName).includes(fold(q.get('artist_name'))))
+      .sort((a,b)=>distance(a)-distance(b))[0];
+    if(!track)throw Error('Brak pasującego tekstu z czasami. Sprawdź tytuł i wykonawcę.');
+    const spans=plan(track.syncedLyrics,audio.length);
+    if(!spans.length){say('Nie wykryto przekleństw. Odtwarzam oryginał po kliknięciu Play.');player.src=URL.createObjectURL($('#file').files[0])}
+    else{
+      const channels=Array.from({length:audio.numberOfChannels},(_,i)=>audio.getChannelData(i));
+      player.src=URL.createObjectURL(wav(await render(channels,spans,await getModel())));
+      say('Gotowe · liczba fragmentów z podkładem: '+spans.length);
+    }
+    player.hidden=false;
+  }catch(err){say('Nie udało się przygotować utworu. '+err.message)}
+  finally{$('fieldset').disabled=false}
+};
+</script></html>

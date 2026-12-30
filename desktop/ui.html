@@ -35,7 +35,7 @@ label{display:block;margin:6px 0}.sw{width:46px;height:46px;border-radius:50%;pa
 <main id="main"></main><aside id="side"></aside>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const NAMES={live:'Na żywo',now:'Teraz gra',lists:'Playlisty',search:'Szukaj',set:'Ustawienia'};
+const NAMES={live:'Na żywo',local:'Lokalnie',now:'Teraz gra',lists:'Playlisty',search:'Szukaj',set:'Ustawienia'};
 let S,tab='search',list=[],sel=null,full=false,gen=0,timer,filter=0,pls=null,q={a:'',t:''},head='';
 async function api(n,...a){const r=await pywebview.api.call(n,...a);if(r.error)throw r.error;return r.ok}
 function theme(){const p=S.palettes[S.palette],r=document.documentElement.style;r.setProperty('--bg',p.bg);r.setProperty('--card',p.card);r.setProperty('--card2',p.card2);r.setProperty('--a',p.primary)}
@@ -67,7 +67,7 @@ async function now(){if(tab!='now'||!S.logged)return;try{const t=await api('now'
 async function openList(i){const p=pls[i];filter=0;head=p.name;show('lists',true);$('#head').textContent='Pobieram '+p.name+'...';try{scan(await api('tracks',p.id))}catch(e){fail(e)}}
 async function save(k,v){S[k]=v;await api('save',k,v)}
 async function login(){$('#msg').textContent='Dokończ logowanie w przeglądarce...';try{await api('login');S.logged=true;show('set')}catch(e){$('#msg').textContent=e}}
-function show(n,open){if(n!=tab){gen++;list=[];sel=null;head='';filter=0}tab=n;
+function show(n,open){if(n=='local'){api('local').catch(e=>alert(e));return}if(n!=tab){gen++;list=[];sel=null;head='';filter=0}tab=n;
  $('#tabs').innerHTML=Object.entries(NAMES).map(([k,v])=>`<button class="${k==n?'on':''}" style="width:100%;margin-bottom:6px" onclick="show('${k}')">${v}</button>`).join('');
  let h=`<h2>${NAMES[n]}</h2>`;
  if((n=='now'||n=='lists')&&!S.logged)h+=`<p>Połącz Spotify w Ustawieniach.</p><br><button class="p" onclick="show('set')">Połącz</button>`;

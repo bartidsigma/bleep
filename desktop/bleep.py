@@ -45,6 +45,13 @@ class Api:
             os.startfile("spotify:search:" + urllib.parse.quote(f"{t.title} {t.artist}"))
         return "Otworzyłem w Spotify - kliknij tam play. Żeby grało od razu, zaloguj się ponownie w Ustawieniach."
 
+    def _do_local(self):
+        # Isolate the AI libraries from the main window's Spotify bridge.
+        path = os.path.join(HERE, "local.html") if getattr(sys, "frozen", False) else os.path.join(
+            HERE, "..", "app", "src", "main", "assets", "local.html")
+        webview.create_window("Bleep • Lokalnie", os.path.abspath(path), width=660, height=800,
+                              background_color="#0B0B0F")
+
     def _do_play(self):
         live.play_pause()
 

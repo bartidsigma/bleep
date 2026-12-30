@@ -42,7 +42,7 @@ jobs:
           set -o pipefail
           cd desktop
           echo "BUILD = ${{ github.run_number }}" > _build.py
-          pyinstaller --onefile --noconsole --name Bleep --icon bleep.ico --add-data "ui.html;." --collect-all winrt --collect-submodules pycaw bleep.py 2>&1 | tee ../build.log
+          pyinstaller --onefile --noconsole --name Bleep --icon bleep.ico --add-data "ui.html;." --add-data "../app/src/main/assets/local.html;." --collect-all winrt --collect-submodules pycaw bleep.py 2>&1 | tee ../build.log
 
       - name: Check the packed modules
         shell: bash

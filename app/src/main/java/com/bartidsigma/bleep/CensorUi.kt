@@ -47,6 +47,9 @@ fun CensorCard(prefs: Prefs) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { start() }
 
     InfoCard("Cenzura na żywo") {
+        OutlinedButton(onClick = { ctx.startActivity(Intent(ctx, LocalActivity::class.java)) }) {
+            Text("Lokalnie • Podkład AI")
+        }
         Row {
             Switch(checked = running, onCheckedChange = { on ->
                 if (!on) ctx.stopService(Intent(ctx, CensorService::class.java))
