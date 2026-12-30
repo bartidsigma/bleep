@@ -473,7 +473,7 @@ class Spotify:
                      int(item.get("duration_ms") or 0) // 1000, bool(item.get("explicit")),
                      imgs[min(1, len(imgs) - 1)].get("url", "") if imgs else "")
 
-    def play(self, track):
+    def play(self, track, queue=False):
         """Start a song through the Web API (needs Premium, a login made with 1.4.4+ and Spotify open).
         Returns True if Spotify accepted it."""
         tid = track.id if len(track.id) == 22 and track.id.isalnum() else None
@@ -484,6 +484,8 @@ class Spotify:
             if not items:
                 return False
             tid = items[0]["id"]
+        if queue:
+            return self.control("queue?uri=" + urllib.parse.quote("spotify:track:" + tid, safe=""), "POST")
         req = urllib.request.Request(f"{self.API}/me/player/play", method="PUT",
                                      data=json.dumps({"uris": [f"spotify:track:{tid}"]}).encode(),
                                      headers={"Authorization": f"Bearer {self.token()}",
@@ -493,6 +495,19 @@ class Spotify:
                 return True
         except urllib.error.HTTPError:
             return False
+
+    def control(self, path, method="PUT"):
+        req = urllib.request.Request(f"{self.API}/me/player/{path}", method=method, data=b"",
+                                     headers={"Authorization": f"Bearer {self.token()}"})
+        with urllib.request.urlopen(req, timeout=10) as response:
+            return 200 <= response.status < 300
+
+    def playback_state(self):
+        code, body = self._get(f"{self.API}/me/player")
+        if code == 204:
+            return None
+        self._ok(code, body)
+        return json.loads(body)
 
     def current(self):
         code, body = self._get(f"{self.API}/me/player/currently-playing?additional_types=track")

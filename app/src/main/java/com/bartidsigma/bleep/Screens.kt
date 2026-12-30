@@ -1,6 +1,8 @@
 package com.bartidsigma.bleep
 
 import android.content.Intent
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
@@ -252,7 +254,27 @@ fun ReportCard(r: Report, censor: Boolean, expanded: Boolean, onClick: (() -> Un
                 Spacer(Modifier.height(12.dp))
                 val context = LocalContext.current
                 Button(onClick = { playSong(context, r.track) }, colors = limeButtonColors()) {
-                    Text("▶  Odtwórz", fontWeight = FontWeight.Bold)
+                    Text("▶  Odtwórz w Spotify", fontWeight = FontWeight.Bold)
+                }
+                val scope = rememberCoroutineScope()
+                var adding by remember(r.track.id) { mutableStateOf(false) }
+                OutlinedButton(enabled = !adding, onClick = {
+                    adding = true
+                    scope.launch {
+                        try {
+                            val api = SpotifyApi(okhttp3.OkHttpClient(), Prefs(context.applicationContext))
+                            val ok = runCatching { api.play(r.track, queue = true) }.getOrDefault(false)
+                            val msg = if (ok) "Dodano do kolejki Spotify."
+                                else "Sprawdź logowanie, konto Premium i aktywne urządzenie Spotify."
+                            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_LONG).show()
+                        } finally { adding = false }
+                    }
+                }) { Text("+ Dodaj do kolejki Spotify") }
+                if (r.verdict == Verdict.PROFANE) {
+                    OutlinedButton(onClick = {
+                        context.startActivity(Intent(context, LocalActivity::class.java)
+                            .putExtra("artist", r.track.artist).putExtra("title", r.track.title))
+                    }) { Text("Z pobranych • AI") }
                 }
                 Spacer(Modifier.height(10.dp))
                 when (r.verdict) {
@@ -514,7 +536,7 @@ fun ScanView(vm: BleepViewModel) {
                     iv.value, vm.censor,
                     expanded = expanded == iv.index,
                     onClick = {
-                        if (expanded != iv.index) playSong(context, iv.value.track)
+                        if (expanded != iv.index && iv.value.verdict != Verdict.PROFANE && iv.value.verdict != Verdict.PENDING) playSong(context, iv.value.track)
                         expanded = if (expanded == iv.index) -1 else iv.index
                     }
                 )
@@ -550,7 +572,7 @@ fun SearchScreen(vm: BleepViewModel) {
             vm.sugReports.forEachIndexed { i, rep ->
                 SuggestionRow(rep, selected = vm.sugSelected == i) {
                     vm.pickSuggestion(i)
-                    playSong(context, rep.track)
+                    if (rep.verdict != Verdict.PROFANE && rep.verdict != Verdict.PENDING) playSong(context, rep.track)
                 }
             }
             Spacer(Modifier.height(12.dp))

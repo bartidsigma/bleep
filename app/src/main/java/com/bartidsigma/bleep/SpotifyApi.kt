@@ -218,13 +218,14 @@ class SpotifyApi(private val http: OkHttpClient, private val prefs: Prefs) {
     }
 
     /** Starts the song on this phone's Spotify. False if Spotify refuses or the song isn't found. */
-    suspend fun play(track: Track): Boolean {
+    suspend fun play(track: Track, queue: Boolean = false): Boolean {
         var id = track.id.takeIf { it.length == 22 && it.all(Char::isLetterOrDigit) }
         if (id == null) { // a Deezer search result: find the same song on Spotify
             val (code, body) = get("$API/search?type=track&limit=1&q=" + Uri.encode("${track.title} ${track.artist}"))
             if (code != 200) return false
             id = JSONObject(body).optJSONObject("tracks")?.optJSONArray("items")?.optJSONObject(0)?.str("id") ?: return false
         }
+        if (queue) return command("queue?uri=" + Uri.encode("spotify:track:$id"), true)
         val (code, body) = get("$API/me/player/devices")
         if (code != 200) return false
         val devices = JSONObject(body).optJSONArray("devices") ?: return false
@@ -241,6 +242,17 @@ class SpotifyApi(private val http: OkHttpClient, private val prefs: Prefs) {
         }
     }
 
+    suspend fun command(path: String, post: Boolean = false): Boolean {
+        val token = ensureToken() ?: return false
+        return withContext(Dispatchers.IO) {
+            val request = Request.Builder().url("$API/me/player/$path")
+                .header("Authorization", "Bearer $token")
+                .method(if (post) "POST" else "PUT", ByteArray(0).toRequestBody(null))
+                .build()
+            http.newCall(request).execute().use { it.isSuccessful }
+        }
+    }
+
     suspend fun currentlyPlaying(): Track? {
         val (code, body) = get("$API/me/player/currently-playing?additional_types=track")
         if (code == 204 || body.isBlank()) return null
@@ -251,7 +263,7 @@ class SpotifyApi(private val http: OkHttpClient, private val prefs: Prefs) {
         return parseTrack(item)
     }
 
-    data class Playback(val track: Track, val progressMs: Long, val playing: Boolean, val device: String)
+    data class Playback(val track: Track, val progressMs: Long, val playing: Boolean, val device: String, val deviceId: String = "")
 
     /** Like currentlyPlaying(), plus position and which device is playing. */
     suspend fun playback(): Playback? {
@@ -260,7 +272,7 @@ class SpotifyApi(private val http: OkHttpClient, private val prefs: Prefs) {
         ensureOk(code, body)
         val o = JSONObject(body)
         val track = parseTrack(o.optJSONObject("item") ?: return null) ?: return null
-        return Playback(track, o.optLong("progress_ms"), o.optBoolean("is_playing"), o.optJSONObject("device")?.str("type") ?: "")
+        return Playback(track, o.optLong("progress_ms"), o.optBoolean("is_playing"), o.optJSONObject("device")?.str("type") ?: "", o.optJSONObject("device")?.str("id") ?: "")
     }
 
     suspend fun playlists(): List<PlaylistInfo> {

@@ -16,7 +16,8 @@ button{color:#111;background:#c6ff3d;font-weight:700;cursor:pointer}button:disab
 <label>Wykonawca<input id="artist" required></label><label>Tytuł<input id="title" required></label>
 <small>Do LRCLIB trafią wykonawca i tytuł. Audio zostaje na urządzeniu. Pobranie modelu i bibliotek wymaga ok. 200 MB transferu. Zostaw okno otwarte.</small>
 <button>Przygotuj utwór</button></fieldset></form>
-<output aria-live="polite"></output><audio controls hidden></audio></section>
+<output aria-live="polite"></output><button id="start" hidden>▶ Odtwórz z pliku</button>
+<audio controls hidden></audio><button id="stop" hidden>Zakończ odtwarzanie pliku</button></section>
 <script>
 const $=s=>document.querySelector(s), say=s=>$('output').textContent=s;
 const rate=44100, player=$('audio');
@@ -95,7 +96,67 @@ function wav(ch){
   for(let i=0;i<ch[0].length;i++)for(const c of ch){v.setInt16(p,32767*Math.max(-1,Math.min(1,c[i])),true);p+=2}
   return new Blob([v],{type:'audio/wav'});
 }
+let selected=false, bridge=null, held=false;
+const start=$('#start');
+async function connect(){
+  if(window.BleepLocal){
+    bridge=take=>new Promise(resolve=>{
+      window.handoffDone=resolve;
+      BleepLocal.request(take);
+    });
+  }else if(window.pywebview?.api){
+    bridge=take=>take?pywebview.api.take():pywebview.api.release();
+  }else return;
+  const seed=window.BleepLocal?JSON.parse(BleepLocal.seed()):await pywebview.api.seed();
+  if(seed.title){
+    selected=true;
+    $('#artist').value=seed.artist;
+    $('#title').value=seed.title;
+    say('Wybierz ten utwór z pobranych plików. Spotify zatrzyma się dopiero przy odtwarzaniu.');
+  }
+}
+addEventListener('pywebviewready',connect);
+connect();
+async function finish(){
+  $('#stop').hidden=true;
+  player.pause();
+  player.hidden=true;
+  start.hidden=true;
+  if(held && bridge){
+    const status=await bridge(false).catch(()=>'error');
+    if(status!=='ok')say('Nie udało się wznowić Spotify. Sprawdź odtwarzacz.');
+  }
+  held=false;
+  $('fieldset').disabled=false;
+  start.hidden=!player.getAttribute('src');
+  start.disabled=false;
+}
+$('#stop').onclick=finish;
+player.onended=finish;
+player.onerror=()=>{if(held)finish()};
+start.onclick=async()=>{
+  start.disabled=true;
+  $('fieldset').disabled=true;
+  try{
+    const status=bridge?await bridge(true):'offline';
+    if(status!=='ok' && !confirm('Brak sterowania Spotify. Jeśli gra, zatrzymaj je ręcznie. Odtworzyć plik bez automatycznego wznowienia?')){
+      await finish();return;
+    }
+    held=status==='ok';
+    player.currentTime=0;
+    await player.play();
+    start.hidden=true;
+    $('#stop').hidden=false;
+    player.hidden=false;
+    say('Gra plik lokalny. Po zakończeniu możesz odtworzyć go ponownie.');
+  }catch(err){
+    say('Nie udało się odtworzyć pliku. '+err.message);
+    await finish();
+  }
+};
 $('#file').onchange=e=>{
+  start.hidden=true;
+  if(selected)return;
   const parts=e.target.files[0]?.name.replace(/\.[^.]+$/,'').split(' - ')||[];
   $('#artist').value=parts.length>1?parts.shift():'';
   $('#title').value=parts.join(' - ');
@@ -103,6 +164,7 @@ $('#file').onchange=e=>{
 };
 $('#form').onsubmit=async e=>{
   e.preventDefault();
+  start.hidden=true;
   $('fieldset').disabled=true;
   player.pause();player.hidden=true;
   if(player.src)URL.revokeObjectURL(player.src);
@@ -128,7 +190,7 @@ $('#form').onsubmit=async e=>{
       player.src=URL.createObjectURL(wav(await render(channels,spans,await getModel())));
       say('Gotowe · liczba fragmentów z podkładem: '+spans.length);
     }
-    player.hidden=false;
+    start.hidden=false;
   }catch(err){say('Nie udało się przygotować utworu. '+err.message)}
   finally{$('fieldset').disabled=false}
 };

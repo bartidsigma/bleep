@@ -23,6 +23,64 @@ def dark_title_bar(palette):
         pass
 
 
+class LocalBridge:
+    """Expose only the selected metadata and paired playback operations."""
+    def __init__(self, spotify, cfg, track):
+        import threading
+        self._lock = threading.Lock()
+        self._spotify, self._cfg = spotify, cfg
+        self._seed = {k: (track or {}).get(k, "") for k in ("artist", "title")}
+        self._paused = None
+        self._closed = False
+
+    def seed(self):
+        return self._seed
+
+    @staticmethod
+    def _identity(state):
+        return ((state.get("device") or {}).get("id"), (state.get("item") or {}).get("uri"))
+
+    def take(self):
+        with self._lock:
+            if self._closed:
+                return "error"
+            if self._paused:
+                return "ok"
+            if not self._cfg.logged_in:
+                return "offline"
+            try:
+                state = self._spotify.playback_state()
+                if state and state.get("is_playing"):
+                    identity = self._identity(state)
+                    if not all(identity):
+                        return "error"
+                    if not self._spotify.control("pause?device_id=" + urllib.parse.quote(identity[0], safe="")):
+                        return "error"
+                    self._paused = identity
+                return "ok"
+            except Exception:
+                return "error"
+
+    def release(self):
+        with self._lock:
+            if not self._paused:
+                return "ok"
+            try:
+                state = self._spotify.playback_state()
+                if state and not state.get("is_playing") and self._identity(state) == self._paused:
+                    if not self._spotify.control("play?device_id=" + urllib.parse.quote(self._paused[0], safe="")):
+                        return "error"
+                self._paused = None
+                return "ok" if state else "error"
+            except Exception:
+                return "error"
+
+    def _close(self):
+        with self._lock:
+            self._closed = True
+        self.release()
+
+
 class Api:
     """Every public method is callable from JavaScript. Names with "_" stay private to Python."""
 
@@ -45,12 +103,24 @@ class Api:
             os.startfile("spotify:search:" + urllib.parse.quote(f"{t.title} {t.artist}"))
         return "Otworzyłem w Spotify - kliknij tam play. Żeby grało od razu, zaloguj się ponownie w Ustawieniach."
 
-    def _do_local(self):
+    def _do_queue(self, track):
+        if not self._cfg.logged_in:
+            return "Zaloguj się do Spotify w Ustawieniach."
+        try:
+            if self._sp.play(core.Track(**track), queue=True):
+                return "Dodano do kolejki Spotify."
+        except (core.SpotifyError, OSError):
+            pass
+        return "Nie dodano. Sprawdź konto Premium, aktywne urządzenie i logowanie."
+
+    def _do_local(self, track=None):
         # Isolate the AI libraries from the main window's Spotify bridge.
         path = os.path.join(HERE, "local.html") if getattr(sys, "frozen", False) else os.path.join(
             HERE, "..", "app", "src", "main", "assets", "local.html")
-        webview.create_window("Bleep • Lokalnie", os.path.abspath(path), width=660, height=800,
-                              background_color="#0B0B0F")
+        bridge = LocalBridge(self._sp, self._cfg, track)
+        window = webview.create_window("Bleep • Lokalnie", os.path.abspath(path), width=660,
+                                       height=800, js_api=bridge, background_color="#0B0B0F")
+        window.events.closed += bridge._close
 
     def _do_play(self):
         live.play_pause()
