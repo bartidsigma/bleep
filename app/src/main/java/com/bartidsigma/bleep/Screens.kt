@@ -273,8 +273,9 @@ fun ReportCard(r: Report, censor: Boolean, expanded: Boolean, onClick: (() -> Un
                 if (r.verdict == Verdict.PROFANE) {
                     OutlinedButton(onClick = {
                         context.startActivity(Intent(context, LocalActivity::class.java)
-                            .putExtra("artist", r.track.artist).putExtra("title", r.track.title))
-                    }) { Text("Z pobranych • AI") }
+                            .putExtra("artist", r.track.artist).putExtra("title", r.track.title)
+                            .putExtra("id", r.track.id).putExtra("seconds", r.track.durationSec))
+                    }) { Text("Plik AI → jeśli brak, Spotify") }
                 }
                 Spacer(Modifier.height(10.dp))
                 when (r.verdict) {

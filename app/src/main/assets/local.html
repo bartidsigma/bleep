@@ -14,7 +14,7 @@ button{color:#111;background:#c6ff3d;font-weight:700;cursor:pointer}button:disab
 <section><form id="form"><fieldset style="border:0;padding:0;min-width:0">
 <label>Plik audio<input id="file" type="file" accept="audio/*" required></label>
 <label>Wykonawca<input id="artist" required></label><label>Tytuł<input id="title" required></label>
-<small>Do LRCLIB trafią wykonawca i tytuł. Audio zostaje na urządzeniu. Pobranie modelu i bibliotek wymaga ok. 200 MB transferu. Zostaw okno otwarte.</small>
+<small>Wykonawca i tytuł służą do wyszukiwania w LRCLIB i katalogu CC0 Internet Archive. Audio zostaje na urządzeniu. Pobranie modelu i bibliotek wymaga ok. 200 MB transferu. Zostaw okno otwarte.</small>
 <button>Przygotuj utwór</button></fieldset></form>
 <output aria-live="polite"></output><button id="start" hidden>▶ Odtwórz z pliku</button>
 <audio controls hidden></audio><button id="stop" hidden>Zakończ odtwarzanie pliku</button></section>
@@ -96,9 +96,114 @@ function wav(ch){
   for(let i=0;i<ch[0].length;i++)for(const c of ch){v.setInt16(p,32767*Math.max(-1,Math.min(1,c[i])),true);p+=2}
   return new Blob([v],{type:'audio/wav'});
 }
+const limit=32*1024*1024;
+const normalized=s=>String(s||'').trim().normalize('NFC').toLowerCase();
+const same=(a,b)=>normalized(a)===normalized(b);
+const cc0=/^https?:\/\/creativecommons\.org\/publicdomain\/zero\/1\.0\/?$/i;
+async function get(url,signal){
+  const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!res.ok)throw Error('HTTP '+res.status);
+  return res;
+}
+async function archive(seed){
+  if(!seed.artist || !seed.title || !(seed.duration>0))return null;
+  const controller=new AbortController(), signal=controller.signal;
+  const timer=setTimeout(()=>controller.abort(),25000);
+  try{
+    const phrase=s=>'"'+s.replace(/["\\]/g,' ')+'"';
+    const q='mediatype:audio AND (licenseurl:"https://creativecommons.org/publicdomain/zero/1.0/" OR licenseurl:"http://creativecommons.org/publicdomain/zero/1.0/") AND creator:'+phrase(seed.artist)+' AND title:'+phrase(seed.title);
+    const params=new URLSearchParams({q,'fl[]':'identifier',rows:3,output:'json'});
+    const data=await (await get('https://archive.org/advancedsearch.php?'+params,signal)).json();
+    for(const {identifier:id} of data.response.docs){
+      if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/.test(id))continue;
+      const item=await (await get('https://archive.org/metadata/'+id,signal)).json();
+      const m=item.metadata;
+      if(!m || m.identifier!==id || !cc0.test(m.licenseurl) || m.mediatype!=='audio' ||
+          item.is_dark || m['access-restricted-item']==='true' || !same(m.title,seed.title) || !same(m.creator,seed.artist))continue;
+      const originals=item.files.filter(f=>f.source==='original' && /\.(mp3|wav|flac|ogg|m4a|aac|aif|aiff|opus)$/i.test(f.name));
+      const file=item.files.find(f=>!f.private && (!f.licenseurl || cc0.test(f.licenseurl)) &&
+        /^[^/\\?#]+\.mp3$/i.test(f.name) && +f.size>0 && +f.size<=limit &&
+        Math.abs(Number(f.length)-seed.duration)<5 &&
+        (f.title?same(f.title,seed.title):originals.length===1) && (!f.artist||same(f.artist,seed.artist)));
+      if(!file)continue;
+      say('Pobieram nagranie CC0 z Internet Archive…');
+      const res=await get('https://archive.org/download/'+id+'/'+encodeURIComponent(file.name),signal);
+      if(+res.headers.get('Content-Length')>limit)continue;
+      const reader=res.body.getReader(), chunks=[];
+      let size=0;
+      while(true){
+        const {value,done}=await reader.read();
+        if(done)break;
+        size+=value.length;
+        if(size>limit){await reader.cancel();return null}
+        chunks.push(value);
+      }
+      if(size===+file.size)return new Blob(chunks,{type:'audio/mpeg'});
+    }
+    return null;
+  }finally{clearTimeout(timer)}
+}
+async function library(){
+  if(window.BleepLocal){
+    const res=await get('https://appassets.androidplatform.net/selected-audio');
+    return await res.blob();
+  }
+  const encoded=await pywebview.api.library();
+  return encoded?new Blob([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))]):null;
+}
+async function cache(key,blob){
+  const db=await new Promise((ok,fail)=>{
+    const req=indexedDB.open('bleep-ai',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('tracks');
+    req.onsuccess=()=>ok(req.result);
+    req.onerror=()=>fail(req.error);
+  });
+  try{
+    return await new Promise((ok,fail)=>{
+      const tx=db.transaction('tracks',blob?'readwrite':'readonly');
+      const store=tx.objectStore('tracks');
+      const req=blob?store.put(blob,key):store.get(key);
+      tx.oncomplete=()=>ok(req.result);
+      tx.onabort=()=>fail(tx.error);
+    });
+  }finally{db.close()}
+}
+async function automatic(seed){
+  const key=JSON.stringify(['v1',seed.artist,seed.title,seed.duration]);
+  $('fieldset').disabled=true;
+  try{
+    say('Sprawdzam zapisane utwory…');
+    const saved=await cache(key).catch(()=>null);
+    if(saved){
+      player.src=URL.createObjectURL(saved);
+      say('Gotowe • zapisany podkład AI');
+      start.hidden=false;
+      return;
+    }
+    for(const find of [library,archive]){
+      say(find===library?'Sprawdzam bibliotekę urządzenia…':'Szukam nagrania CC0 w Internet Archive…');
+      const file=await find(seed).catch(()=>null);
+      if(!file)continue;
+      const audio=await decode(file).catch(()=>null);
+      if(!audio || (seed.duration>0 && Math.abs(audio.duration-seed.duration)>=5))continue;
+      await prepare(file,audio,key);
+      return;
+    }
+    say('Brak pasującego pliku. Próbuję odtworzyć w Spotify…');
+    if(window.BleepLocal)BleepLocal.fallback();
+    else say('Brak pliku. '+await pywebview.api.fallback());
+  }catch(err){
+    say('Nie udało się przygotować odtwarzania. '+err.message);
+  }finally{$('fieldset').disabled=false}
+}
+async function decode(file){
+  return new OfflineAudioContext(2,1,rate).decodeAudioData(await file.arrayBuffer());
+}
+
 let selected=false, bridge=null, held=false;
 const start=$('#start');
 async function connect(){
+  if(bridge)return;
   if(window.BleepLocal){
     bridge=take=>new Promise(resolve=>{
       window.handoffDone=resolve;
@@ -112,7 +217,9 @@ async function connect(){
     selected=true;
     $('#artist').value=seed.artist;
     $('#title').value=seed.title;
-    say('Wybierz ten utwór z pobranych plików. Spotify zatrzyma się dopiero przy odtwarzaniu.');
+    $('#artist').readOnly=$('#title').readOnly=true;
+    $('p').textContent='Najpierw biblioteka Bleep i urządzenia, potem katalog CC0 Internet Archive. Gdy zabraknie pliku, spróbuję uruchomić Spotify.';
+    await automatic(seed);
   }
 }
 addEventListener('pywebviewready',connect);
@@ -156,7 +263,7 @@ start.onclick=async()=>{
 };
 $('#file').onchange=e=>{
   start.hidden=true;
-  if(selected)return;
+  if(selected){player.pause();player.hidden=true;return;}
   const parts=e.target.files[0]?.name.replace(/\.[^.]+$/,'').split(' - ')||[];
   $('#artist').value=parts.length>1?parts.shift():'';
   $('#title').value=parts.join(' - ');
@@ -164,6 +271,9 @@ $('#file').onchange=e=>{
 };
 $('#form').onsubmit=async e=>{
   e.preventDefault();
+  await prepare($('#file').files[0]);
+};
+async function prepare(file,decoded,key){
   start.hidden=true;
   $('fieldset').disabled=true;
   player.pause();player.hidden=true;
@@ -171,8 +281,7 @@ $('#form').onsubmit=async e=>{
   player.removeAttribute('src');player.load();
   try{
     say('Czytam plik…');
-    const ctx=new OfflineAudioContext(2,1,rate);
-    const audio=await ctx.decodeAudioData(await $('#file').files[0].arrayBuffer());
+    const audio=decoded||await decode(file);
     if(audio.numberOfChannels>2)throw Error('Wybierz plik mono lub stereo.');
     say('Szukam tekstu z czasami…');
     const q=new URLSearchParams({artist_name:$('#artist').value.trim(),track_name:$('#title').value.trim()});
@@ -184,10 +293,13 @@ $('#form').onsubmit=async e=>{
       .sort((a,b)=>distance(a)-distance(b))[0];
     if(!track)throw Error('Brak pasującego tekstu z czasami. Sprawdź tytuł i wykonawcę.');
     const spans=plan(track.syncedLyrics,audio.length);
-    if(!spans.length){say('Nie wykryto przekleństw. Odtwarzam oryginał po kliknięciu Play.');player.src=URL.createObjectURL($('#file').files[0])}
+    if(!spans.length && selected)throw Error('Tekst z czasami nie potwierdził wykrytych słów. Wybierz Spotify lub sprawdź wersję utworu.');
+    if(!spans.length){say('Nie wykryto przekleństw. Odtwarzam oryginał po kliknięciu Play.');player.src=URL.createObjectURL(file)}
     else{
       const channels=Array.from({length:audio.numberOfChannels},(_,i)=>audio.getChannelData(i));
-      player.src=URL.createObjectURL(wav(await render(channels,spans,await getModel())));
+      const result=wav(await render(channels,spans,await getModel()));
+      player.src=URL.createObjectURL(result);
+      if(key)await cache(key,result).catch(()=>{});
       say('Gotowe · liczba fragmentów z podkładem: '+spans.length);
     }
     start.hidden=false;

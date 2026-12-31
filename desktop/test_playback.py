@@ -50,3 +50,22 @@ class PlaybackTests(unittest.TestCase):
         api._get.return_value = (200, '{"tracks":{"items":[{"id":"abc"}]}}')
         core.Spotify.play(api, Mock(id="1", title="Example", artist="Artist"), queue=True)
         api.control.assert_called_once_with("queue?uri=spotify%3Atrack%3Aabc", "POST")
+
+    def test_missing_file_tries_spotify_once(self):
+        play = Mock(return_value="started")
+        bridge = LocalBridge(self.sp, Mock(), {"artist":"Example", "title":"Test"}, play)
+        self.assertEqual(bridge.fallback(), "started")
+        bridge.fallback()
+        play.assert_called_once()
+        self.sp.control.assert_not_called()
+
+    def test_library_exact_match(self):
+        import pathlib, tempfile, base64
+        with tempfile.TemporaryDirectory() as root, patch("pathlib.Path.home", return_value=pathlib.Path(root)):
+            folder = pathlib.Path(root) / "Downloads"
+            folder.mkdir()
+            bridge = LocalBridge(self.sp, Mock(), {"artist":"Example", "title":"Test"})
+            (folder / "Example - Test (cover).mp3").write_bytes(b"wrong")
+            self.assertEqual(bridge.library(), "")
+            (folder / "Example - Test.mp3").write_bytes(b"test")
+            self.assertEqual(base64.b64decode(bridge.library()), b"test")

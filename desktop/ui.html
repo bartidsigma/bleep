@@ -50,7 +50,7 @@ function detail(){const r=sel,e=$('#side');if(!r){e.innerHTML='<div class="hero"
  const t=r.track,done=r.verdict=='PROFANE'||r.verdict=='CLEAN',[b,c]=badge(r);
  e.innerHTML=`<div class="hero">${cover(t,'cv big')}<h2>${esc(t.title)}</h2><small>${esc(t.artist)}</small><div style="margin-top:12px"><button class="p" onclick="openSong()">▶ Odtwórz w Spotify</button>
  <button onclick="songAction('queue')">+ Kolejka Spotify</button>
- ${r.verdict=='PROFANE'?`<button onclick="songAction('local')">Z pobranych • AI</button>`:''}</div><small id="pm"></small>`+
+ ${r.verdict=='PROFANE'?`<button onclick="songAction('local')">Plik AI → jeśli brak, Spotify</button>`:''}</div><small id="pm"></small>`+
  (done?`<div class="ring" style="--c:var(--${r.count?'red':'green'});--v:${r.count?Math.min(100,15+r.count*4):100}%"><span>${r.count}</span></div><small>${r.count?'przekleństw w tekście':'czysto jak łza'}</small>
  <div class="chips" style="justify-content:center">${Object.entries(r.words).map(([w,n])=>`<span class="pill bad">${esc(mask(w))} x${n}</span>`).join('')}</div>
  <button class="p" onclick="full=!full;detail()">${full?'Tylko przekleństwa':'Pokaż cały tekst'}</button><div class="lyr">${(full?r.full:r.lines).map(line).join('')}</div>`

@@ -25,16 +25,45 @@ def dark_title_bar(palette):
 
 class LocalBridge:
     """Expose only the selected metadata and paired playback operations."""
-    def __init__(self, spotify, cfg, track):
+    def __init__(self, spotify, cfg, track, fallback=None):
         import threading
         self._lock = threading.Lock()
         self._spotify, self._cfg = spotify, cfg
-        self._seed = {k: (track or {}).get(k, "") for k in ("artist", "title")}
+        self._seed = {k: (track or {}).get(k, "") for k in ("artist", "title", "duration")}
+        self._fallback = fallback
         self._paused = None
         self._closed = False
 
     def seed(self):
         return self._seed
+
+    def fallback(self):
+        with self._lock:
+            if self._closed or self._paused or not self._fallback:
+                return "Nie można teraz uruchomić Spotify."
+            action, self._fallback = self._fallback, None
+        return action()
+
+    def library(self):
+        """Read only one exact filename for the selected track, never a JS-supplied path."""
+        import base64
+        from pathlib import Path
+        artist, title = self._seed["artist"], self._seed["title"]
+        if not artist or not title:
+            return ""
+        names = {f"{a} - {b}".casefold() for a, b in [(artist, title), (title, artist)]}
+        for folder in ("Music", "Downloads"):
+            try:
+                for file in (Path.home() / folder).iterdir():
+                    if file.stem.casefold() not in names or file.suffix.lower() not in (
+                            ".mp3", ".wav", ".m4a", ".ogg", ".flac", ".aac"):
+                        continue
+                    if file.is_symlink() or not file.is_file() or file.stat().st_size > 32*1024*1024:
+                        continue
+                    return base64.b64encode(file.read_bytes()).decode("ascii")
+            except OSError:
+                continue
+        return ""
 
     @staticmethod
     def _identity(state):
@@ -117,7 +146,7 @@ class Api:
         # Isolate the AI libraries from the main window's Spotify bridge.
         path = os.path.join(HERE, "local.html") if getattr(sys, "frozen", False) else os.path.join(
             HERE, "..", "app", "src", "main", "assets", "local.html")
-        bridge = LocalBridge(self._sp, self._cfg, track)
+        bridge = LocalBridge(self._sp, self._cfg, track, (lambda: self._do_open(track)) if track else None)
         window = webview.create_window("Bleep • Lokalnie", os.path.abspath(path), width=660,
                                        height=800, js_api=bridge, background_color="#0B0B0F")
         window.events.closed += bridge._close
